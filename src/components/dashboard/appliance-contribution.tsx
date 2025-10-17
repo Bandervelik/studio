@@ -93,32 +93,7 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
                         {`${(payload.value as number).toFixed(1)}%`}
                       </text>
                       <path
-                        d={
-                          'M' +
-                          cx +
-                          ',' +
-                          (cy - (outerRadius ?? 0)) +
-                          'A' +
-                          (outerRadius ?? 0) +
-                          ',' +
-                          (outerRadius ?? 0) +
-                          ',0,1,1,' +
-                          (cx - 0.01) +
-                          ',' +
-                          (cy - (outerRadius ?? 0)) +
-                          'L' +
-                          (cx - 0.01) +
-                          ',' +
-                          (cy - (innerRadius ?? 0)) +
-                          'A' +
-                          (innerRadius ?? 0) +
-                          ',' +
-                          (innerRadius ?? 0) +
-                          ',0,1,0,' +
-                          cx +
-                          ',' +
-                          (cy - (innerRadius ?? 0))
-                        }
+                        d={`M${cx},${cy - (outerRadius ?? 0)}A${outerRadius ?? 0},${outerRadius ?? 0},0,1,1,${cx - 0.01},${cy - (outerRadius ?? 0)}L${cx - 0.01},${cy - (innerRadius ?? 0)}A${innerRadius ?? 0},${innerRadius ?? 0},0,1,0,${cx},${cy - (innerRadius ?? 0)}`}
                         fill={fill}
                         stroke={fill}
                       />
