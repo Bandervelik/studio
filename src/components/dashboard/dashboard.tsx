@@ -28,13 +28,13 @@ export function Dashboard() {
   const simulationTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const runSimulationStep = useCallback(() => {
-    setSimulationTime(prev => addMinutes(prev, 1 * simulationSpeed / 60));
-  }, [simulationSpeed]);
+    setSimulationTime(prev => addMinutes(prev, 1));
+  }, []);
 
   useEffect(() => {
     if (simulationRunning) {
-      // Update simulation every second
-      simulationTimerRef.current = setInterval(runSimulationStep, 1000);
+      const interval = 1000 / simulationSpeed;
+      simulationTimerRef.current = setInterval(runSimulationStep, interval);
     } else {
       if (simulationTimerRef.current) {
         clearInterval(simulationTimerRef.current);
@@ -45,7 +45,7 @@ export function Dashboard() {
         clearInterval(simulationTimerRef.current);
       }
     };
-  }, [simulationRunning, runSimulationStep]);
+  }, [simulationRunning, runSimulationStep, simulationSpeed]);
 
   // Effect to record consumption data
   useEffect(() => {
@@ -63,7 +63,7 @@ export function Dashboard() {
     const currentWattage = activeAppliances.reduce((acc, a) => acc + a.wattage, 0);
     
     // Consumption for 1 simulation minute
-    const consumptionKWh = (currentWattage / 1000) * ( (1 * simulationSpeed / 60) / 60);
+    const consumptionKWh = (currentWattage / 1000) / 60; // kWh for one minute
 
     if (consumptionKWh > 0 || (dailyConsumption[dateKey] && Object.keys(dailyConsumption[dateKey]).length > 0)) {
        setDailyConsumption(prev => {
@@ -74,7 +74,7 @@ export function Dashboard() {
         return { ...prev, [dateKey]: updatedDayData };
       });
     }
-  }, [simulationTime, appliances, simulationRunning, selectedDate, dailyConsumption, simulationSpeed]);
+  }, [simulationTime, appliances, simulationRunning, selectedDate, dailyConsumption]);
   
   const minuteConsumptionForSelectedDate: ConsumptionDataPoint[] = useMemo(() => {
     const dateKey = format(selectedDate, 'yyyy-MM-dd');
@@ -84,7 +84,13 @@ export function Dashboard() {
 
   useEffect(() => {
     if (minuteConsumptionForSelectedDate.length > 0) {
-      setStats(calculateStats(minuteConsumptionForSelectedDate.map(d => d.consumption)));
+      const cumulativeData = minuteConsumptionForSelectedDate.reduce((acc, d, i) => {
+        const total = i > 0 ? acc[i-1].consumption + d.consumption : d.consumption;
+        acc.push({ ...d, consumption: total });
+        return acc;
+      }, [] as ConsumptionDataPoint[]);
+
+      setStats(calculateStats(cumulativeData.map(d => d.consumption)));
     } else {
       setStats(null);
     }
