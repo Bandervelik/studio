@@ -48,7 +48,7 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
         const processedData = data.map(point => {
             cumulativeConsumption += point.consumption;
             return {
-                ...point,
+                time: point.time,
                 cumulativeConsumption: cumulativeConsumption,
             };
         });

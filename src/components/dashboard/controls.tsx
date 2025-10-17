@@ -43,7 +43,20 @@ export function Controls({
     }
   }, [onFileUpload]);
   
-  const speeds = [1, 10, 60, 300, 600];
+  const speeds = [
+    { value: 1, label: '1х' },
+    { value: 30, label: '30х' },
+    { value: 60, label: '1г' },
+    { value: 180, label: '3г' },
+    { value: 360, label: '6г' },
+    { value: 720, label: '12г' }
+  ];
+
+  const getTooltipForSpeed = (speed: number) => {
+    if (speed < 60) return `${speed} хвилин(а) за секунду`;
+    const hours = speed / 60;
+    return `${hours} годин(а) за секунду`;
+  }
 
   return (
     <Card>
@@ -87,18 +100,23 @@ export function Controls({
                    </TooltipProvider>
                 </div>
                 <div className="flex items-center gap-1 rounded-md bg-muted p-1">
-                   {speeds.map(speed => (
-                       <Button 
-                         key={speed}
-                         variant={simulationSpeed === speed ? "secondary" : "ghost"}
-                         size="sm"
-                         onClick={() => onSetSimulationSpeed(speed)}
-                         className="h-7 px-2"
-                         title={`${speed}x хвилин за секунду`}
-                       >
-                         {speed}x
-                       </Button>
+                   <TooltipProvider>
+                    {speeds.map(speed => (
+                       <Tooltip key={speed.value}>
+                           <TooltipTrigger asChild>
+                             <Button 
+                               variant={simulationSpeed === speed.value ? "secondary" : "ghost"}
+                               size="sm"
+                               onClick={() => onSetSimulationSpeed(speed.value)}
+                               className="h-7 px-2"
+                             >
+                               {speed.label}
+                             </Button>
+                           </TooltipTrigger>
+                           <TooltipContent><p>{getTooltipForSpeed(speed.value)}</p></TooltipContent>
+                       </Tooltip>
                    ))}
+                   </TooltipProvider>
                 </div>
               </div>
             </div>

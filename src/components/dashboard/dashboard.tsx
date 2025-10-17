@@ -24,7 +24,7 @@ export function Dashboard() {
 
   const [simulationRunning, setSimulationRunning] = useState(false);
   const [simulationTime, setSimulationTime] = useState(() => startOfDay(new Date()));
-  const [simulationSpeed, setSimulationSpeed] = useState(60); // Start at 60 minutes per second
+  const [simulationSpeed, setSimulationSpeed] = useState(60); // minutes per second
   const simulationTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Main simulation logic
@@ -40,7 +40,6 @@ export function Dashboard() {
       setSimulationTime(prevTime => {
         const nextTime = addMinutes(prevTime, 1);
         
-        // Record consumption for the PREVIOUS minute (prevTime)
         const dateKey = format(prevTime, 'yyyy-MM-dd');
         const timeKey = format(prevTime, 'HH:mm');
         
@@ -59,7 +58,6 @@ export function Dashboard() {
           });
         }
         
-        // Automatically switch the calendar view to the current simulation day
         if (!isSameDay(selectedDate, nextTime)) {
             setSelectedDate(startOfDay(nextTime));
         }
@@ -86,7 +84,6 @@ export function Dashboard() {
 
   useEffect(() => {
     if (minuteConsumptionForSelectedDate.length > 0) {
-        // Calculate stats based on minute-by-minute consumption, not cumulative
         const consumptionValues = minuteConsumptionForSelectedDate.map(d => d.consumption);
         setStats(calculateStats(consumptionValues));
     } else {
@@ -146,8 +143,6 @@ export function Dashboard() {
     if (date) {
       const newDate = startOfDay(date);
       setSelectedDate(newDate);
-      // Don't sync simulation time here to allow viewing past data while simulation might be running elsewhere
-      // setSimulationTime(newDate); 
       setSimulationRunning(false);
     }
   }, []);
@@ -165,7 +160,6 @@ export function Dashboard() {
   
   const availableDates = useMemo(() => {
       const dates = Object.keys(dailyConsumption).map(dateStr => startOfDay(new Date(dateStr)));
-      // Add today if not already present
       const today = startOfDay(new Date());
       if (!dates.some(d => isSameDay(d, today))) {
           dates.push(today);
