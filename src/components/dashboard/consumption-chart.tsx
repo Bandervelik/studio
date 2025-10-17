@@ -33,13 +33,14 @@ interface ConsumptionChartProps {
 
 export function ConsumptionChart({ data, selectedDate, onDateChange, availableDates }: ConsumptionChartProps) {
     const hourlyData = useMemo(() => {
-        if (!data || data.length === 0) return [];
         const hourly: { [hour: string]: number } = {};
+        // Ініціалізуємо всі години нулями
         for (let i = 0; i < 24; i++) {
           const hourString = i.toString().padStart(2, '0') + ":00";
           hourly[hourString] = 0;
         }
 
+        // Підсумовуємо споживання за кожну годину
         data.forEach(point => {
             const hour = point.time.substring(0, 2);
             const hourKey = `${hour}:00`;
@@ -110,7 +111,7 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
                         axisLine={false}
                         tickMargin={8}
                         tickFormatter={(value) => value.slice(0, 5)}
-                        interval={2} // Show a tick every 2 hours
+                        interval={2} // Show a tick every 3 hours for less clutter
                     />
                     <YAxis
                         tickLine={false}

@@ -56,7 +56,12 @@ export function Dashboard() {
 
     const activeAppliances = appliances.filter(a => a.status === 'on');
     const currentWattage = activeAppliances.reduce((acc, a) => acc + a.wattage, 0);
-    const consumptionKWh = (currentWattage * (1 / 60)) / 1000; // Consumption per minute
+    //
+    // Споживання за 1 хвилину симуляції в кВт·год
+    // (Потужність у Ватах / 1000) -> кВт
+    // (кВт * (1 / 60)) -> кВт·год за хвилину
+    //
+    const consumptionKWh = (currentWattage / 1000) * (1 / 60);
 
     if (consumptionKWh > 0) {
         setDailyConsumption(prev => {
@@ -146,7 +151,18 @@ export function Dashboard() {
   }, []);
 
   const consumptionDataString = useMemo(() => {
-    return `time,consumption_kWh\n` + consumptionDataForSelectedDate.map(d => `${d.time},${d.consumption.toFixed(4)}`).join('\n');
+    const hourlyData: {[hour: string]: number} = {};
+    consumptionDataForSelectedDate.forEach(point => {
+        const hour = point.time.substring(0, 2);
+        const hourKey = `${hour}:00`;
+        if (!hourlyData[hourKey]) {
+            hourlyData[hourKey] = 0;
+        }
+        hourlyData[hourKey] += point.consumption;
+    });
+
+    const csvLines = Object.entries(hourlyData).map(([time, consumption]) => `${time},${consumption.toFixed(4)}`);
+    return `time,consumption_kWh\n` + csvLines.join('\n');
   }, [consumptionDataForSelectedDate]);
   
   const applianceList = useMemo(() => appliances.map(a => a.name), [appliances]);
