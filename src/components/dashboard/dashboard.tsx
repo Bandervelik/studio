@@ -5,7 +5,7 @@ import type { Appliance, DailyConsumption, Stats, ConsumptionDataPoint } from '@
 import { initialAppliances } from '@/lib/data';
 import { calculateStats, parseCSV, getMinuteConsumption, getConsumptionDataAsCSV } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { format, startOfDay, addMinutes, isSameDay, addDays } from 'date-fns';
+import { format, startOfDay, addMinutes, isSameDay } from 'date-fns';
 
 import { HousePlan } from './house-plan';
 import { Controls } from './controls';
@@ -24,70 +24,59 @@ export function Dashboard() {
 
   const [simulationRunning, setSimulationRunning] = useState(false);
   const [simulationTime, setSimulationTime] = useState(() => startOfDay(new Date()));
-  const [simulationSpeed, setSimulationSpeed] = useState(60); // Start at 1 hour per second
+  const [simulationSpeed, setSimulationSpeed] = useState(60); // Start at 60 minutes per second
   const simulationTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const runSimulationStep = useCallback(() => {
-    setSimulationTime(prev => {
-        const nextMinute = addMinutes(prev, 1);
-        if (isSameDay(prev, nextMinute)) {
-            return nextMinute;
-        }
-        // It's a new day
-        const nextDay = startOfDay(nextMinute);
-        setSelectedDate(nextDay);
-        return nextDay;
-    });
-  }, []);
-  
-  const handleSetSimulationSpeed = useCallback((speed: number) => {
-    setSimulationSpeed(speed);
-  }, []);
-
+  // Main simulation logic
   useEffect(() => {
-    if (simulationRunning) {
-      const interval = 1000 / simulationSpeed;
-      simulationTimerRef.current = setInterval(runSimulationStep, interval);
-    } else {
+    if (!simulationRunning) {
       if (simulationTimerRef.current) {
         clearInterval(simulationTimerRef.current);
       }
+      return;
     }
+
+    const runSimulationStep = () => {
+      setSimulationTime(prevTime => {
+        const nextTime = addMinutes(prevTime, 1);
+        
+        // Record consumption for the PREVIOUS minute (prevTime)
+        const dateKey = format(prevTime, 'yyyy-MM-dd');
+        const timeKey = format(prevTime, 'HH:mm');
+        
+        const activeAppliances = appliances.filter(a => a.status === 'on');
+        const currentWattage = activeAppliances.reduce((acc, a) => acc + a.wattage, 0);
+        
+        // Consumption for 1 minute in kWh: (Wattage / 1000) * (1 hour / 60 minutes)
+        const consumptionKWh = (currentWattage / 1000) / 60; 
+
+        if (consumptionKWh > 0) {
+          setDailyConsumption(prev => {
+            const dayData = prev[dateKey] || {};
+            const newConsumption = (dayData[timeKey] || 0) + consumptionKWh;
+            const updatedDayData = { ...dayData, [timeKey]: newConsumption };
+            return { ...prev, [dateKey]: updatedDayData };
+          });
+        }
+        
+        // Automatically switch the calendar view to the current simulation day
+        if (!isSameDay(selectedDate, nextTime)) {
+            setSelectedDate(startOfDay(nextTime));
+        }
+
+        return nextTime;
+      });
+    };
+
+    const interval = 1000 / simulationSpeed;
+    simulationTimerRef.current = setInterval(runSimulationStep, interval);
+
     return () => {
       if (simulationTimerRef.current) {
         clearInterval(simulationTimerRef.current);
       }
     };
-  }, [simulationRunning, runSimulationStep, simulationSpeed]);
-
-  // Effect to record consumption data
-  useEffect(() => {
-    const dateKey = format(simulationTime, 'yyyy-MM-dd');
-    const timeKey = format(simulationTime, 'HH:mm');
-    
-    // Automatically switch the calendar view to the current simulation day
-    if (!isSameDay(selectedDate, simulationTime)) {
-        setSelectedDate(startOfDay(simulationTime));
-    }
-    
-    if (!simulationRunning) return;
-
-    const activeAppliances = appliances.filter(a => a.status === 'on');
-    const currentWattage = activeAppliances.reduce((acc, a) => acc + a.wattage, 0);
-    
-    // Consumption for 1 simulation minute in kWh
-    const consumptionKWh = (currentWattage / 1000) / 60; 
-
-    if (consumptionKWh > 0) {
-       setDailyConsumption(prev => {
-        const dayData = prev[dateKey] ? { ...prev[dateKey] } : {};
-        const newConsumption = (dayData[timeKey] || 0) + consumptionKWh;
-        const updatedDayData = { ...dayData, [timeKey]: newConsumption };
-        
-        return { ...prev, [dateKey]: updatedDayData };
-      });
-    }
-  }, [simulationTime, appliances, simulationRunning, selectedDate]);
+  }, [simulationRunning, simulationSpeed, appliances, selectedDate]);
   
   const minuteConsumptionForSelectedDate: ConsumptionDataPoint[] = useMemo(() => {
     const dateKey = format(selectedDate, 'yyyy-MM-dd');
@@ -97,15 +86,11 @@ export function Dashboard() {
 
   useEffect(() => {
     if (minuteConsumptionForSelectedDate.length > 0) {
-      const cumulativeData = minuteConsumptionForSelectedDate.reduce((acc, d, i) => {
-        const total = i > 0 ? acc[i-1].consumption + d.consumption : d.consumption;
-        acc.push({ ...d, consumption: total });
-        return acc;
-      }, [] as ConsumptionDataPoint[]);
-
-      setStats(calculateStats(cumulativeData.map(d => d.consumption)));
+        // Calculate stats based on minute-by-minute consumption, not cumulative
+        const consumptionValues = minuteConsumptionForSelectedDate.map(d => d.consumption);
+        setStats(calculateStats(consumptionValues));
     } else {
-      setStats(null);
+        setStats(null);
     }
   }, [minuteConsumptionForSelectedDate]);
 
@@ -161,9 +146,14 @@ export function Dashboard() {
     if (date) {
       const newDate = startOfDay(date);
       setSelectedDate(newDate);
-      setSimulationTime(newDate); // Sync simulation time with selected date
+      // Don't sync simulation time here to allow viewing past data while simulation might be running elsewhere
+      // setSimulationTime(newDate); 
       setSimulationRunning(false);
     }
+  }, []);
+
+  const handleSetSimulationSpeed = useCallback((speed: number) => {
+    setSimulationSpeed(speed);
   }, []);
   
   const consumptionDataStringForAI = useMemo(() => {
@@ -175,6 +165,7 @@ export function Dashboard() {
   
   const availableDates = useMemo(() => {
       const dates = Object.keys(dailyConsumption).map(dateStr => startOfDay(new Date(dateStr)));
+      // Add today if not already present
       const today = startOfDay(new Date());
       if (!dates.some(d => isSameDay(d, today))) {
           dates.push(today);

@@ -7,7 +7,7 @@ import {
   ChartTooltipContent,
   ChartConfig,
 } from "@/components/ui/chart"
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis, Tooltip as RechartsTooltip } from "recharts"
 import type { ConsumptionDataPoint } from "@/lib/types";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
@@ -44,25 +44,25 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
     }
     
     const chartData = useMemo(() => {
-        const fullDayData: ConsumptionDataPoint[] = [];
-        const dataMap = new Map(data.map(d => [d.time, d.consumption]));
         let cumulativeConsumption = 0;
-        
-        for (let h = 0; h < 24; h++) {
-            for (let m = 0; m < 60; m++) {
-                const time = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
-                if (dataMap.has(time)) {
-                    cumulativeConsumption += dataMap.get(time)!;
-                }
-                 fullDayData.push({ time, consumption: cumulativeConsumption });
-            }
-        }
-        return fullDayData;
+        const processedData = data.map(point => {
+            cumulativeConsumption += point.consumption;
+            return {
+                ...point,
+                cumulativeConsumption: cumulativeConsumption,
+            };
+        });
+        return processedData;
     }, [data]);
 
     const ticks = useMemo(() => {
-      return chartData.filter(d => d.time.endsWith(':00')).map(d => d.time);
-    }, [chartData]);
+      // Generate ticks for every 3 hours: 00:00, 03:00, 06:00, etc.
+      const tickTimes = [];
+      for (let i = 0; i < 24; i += 3) {
+        tickTimes.push(`${i.toString().padStart(2, '0')}:00`);
+      }
+      return tickTimes;
+    }, []);
 
   return (
     <Card>
@@ -124,15 +124,20 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
                         tickMargin={8}
                         tickFormatter={(value) => `${value.toFixed(2)}`}
                         domain={[0, 'dataMax + 0.1']}
+                        unit=" кВт·год"
                     />
-                    <ChartTooltip
+                    <RechartsTooltip
                         cursor={false}
-                        content={<ChartTooltipContent indicator="line" labelKey="time" formatter={(value, name, props) => {
-                            if (typeof value === 'number') {
-                                return `Накопичено: ${value.toFixed(4)} кВт·год`
-                            }
-                            return value;
-                        }} />}
+                        content={<ChartTooltipContent 
+                            indicator="line" 
+                            labelFormatter={(label) => `Час: ${label}`}
+                            formatter={(value, name, props) => {
+                                if (name === 'cumulativeConsumption') {
+                                    return [`${(value as number).toFixed(4)} кВт·год`, 'Накопичено'];
+                                }
+                                return [value, name];
+                            }} 
+                        />}
                     />
                     <defs>
                         <linearGradient id="fillConsumption" x1="0" y1="0" x2="0" y2="1">
@@ -141,11 +146,12 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
                         </linearGradient>
                     </defs>
                     <Area
-                        dataKey="consumption"
+                        dataKey="cumulativeConsumption"
                         type="natural"
                         fill="url(#fillConsumption)"
                         stroke="var(--color-consumption)"
                         dot={false}
+                        name="Накопичене споживання"
                     />
                 </AreaChart>
             </ChartContainer>

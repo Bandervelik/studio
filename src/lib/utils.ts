@@ -11,7 +11,10 @@ export function calculateStats(data: number[]): Stats | null {
   if (data.length === 0) return null;
 
   const sum = data.reduce((acc, val) => acc + val, 0);
+  if (isNaN(sum)) return null;
+
   const mean = sum / data.length;
+  
   const sortedData = [...data].sort((a, b) => a - b);
   
   const mid = Math.floor(sortedData.length / 2);
@@ -39,17 +42,12 @@ export function parseCSV(csvText: string): { dailyData: DailyConsumption, firstD
 
     const header = headerLine.split(',').map(h => h.trim().toLowerCase());
     
-    const timeIndex = header.findIndex(h => h === 'time' || h === 'час');
+    let timeIndex = header.findIndex(h => h === 'time' || h === 'час');
     let dateIndex = header.findIndex(h => h === 'date' || h === 'дата');
-    const consumptionIndex = header.findIndex(h => h.includes('consumption') || h.includes('споживання'));
+    let consumptionIndex = header.findIndex(h => h.includes('consumption') || h.includes('споживання'));
 
     if (timeIndex === -1 || consumptionIndex === -1) {
-        // Simple heuristic: if only two columns, assume time and consumption
-        if (header.length === 2) {
-             dateIndex = -1;
-        } else {
-            throw new Error("CSV повинен мати стовпці 'time' та 'consumption'. Стовпець 'date' є необов'язковим.");
-        }
+        throw new Error("CSV повинен мати стовпці 'time' та 'consumption'. Стовпець 'date' є необов'язковим.");
     }
     
     const dailyData: DailyConsumption = {};
@@ -60,11 +58,11 @@ export function parseCSV(csvText: string): { dailyData: DailyConsumption, firstD
         const values = line.split(',');
         if (values.length < 2) return;
 
-        const time = values[timeIndex]?.trim();
+        const timeStr = values[timeIndex]?.trim();
         const consumptionStr = values[consumptionIndex]?.trim();
         const consumption = parseFloat(consumptionStr);
 
-        if (!time || isNaN(consumption)) return;
+        if (!timeStr || isNaN(consumption)) return;
 
         let currentDate;
         if (dateIndex !== -1 && values[dateIndex]) {
@@ -95,17 +93,19 @@ export function parseCSV(csvText: string): { dailyData: DailyConsumption, firstD
             dailyData[dateKey] = {};
         }
         
-        const hourFromTime = time.split(':')[0];
-        const hourKey = `${hourFromTime}:00`;
+        // This logic assumes the CSV might be hourly or minutely.
+        // We'll store it minutely. If hourly, we distribute the value.
+        const timeParts = timeStr.split(':');
+        const hour = timeParts[0];
 
-        // The CSV from `getConsumptionDataAsCSV` is hourly, so we distribute it over 60 minutes for granularity
-        if (time.endsWith(':00')) {
+        if (timeParts.length === 2 && timeParts[1] === '00') { // Likely hourly data
+             const hourlyConsumption = consumption / 60; // Distribute over 60 minutes
              for (let i = 0; i < 60; i++) {
-                const minuteTime = `${hourFromTime}:${i.toString().padStart(2, '0')}`;
-                dailyData[dateKey][minuteTime] = (dailyData[dateKey][minuteTime] || 0) + consumption / 60;
+                const minuteTime = `${hour}:${i.toString().padStart(2, '0')}`;
+                dailyData[dateKey][minuteTime] = (dailyData[dateKey][minuteTime] || 0) + hourlyConsumption;
             }
-        } else {
-            dailyData[dateKey][time] = (dailyData[dateKey][time] || 0) + consumption;
+        } else { // Minutely data
+            dailyData[dateKey][timeStr] = (dailyData[dateKey][timeStr] || 0) + consumption;
         }
     });
 
@@ -114,10 +114,17 @@ export function parseCSV(csvText: string): { dailyData: DailyConsumption, firstD
 
 
 export function getMinuteConsumption(minuteData: MinuteConsumption): ConsumptionDataPoint[] {
-    return Object.entries(minuteData).map(([time, consumption]) => ({
-        time,
-        consumption
-    })).sort((a, b) => a.time.localeCompare(b.time));
+    const dataPoints: ConsumptionDataPoint[] = [];
+    for (let h = 0; h < 24; h++) {
+        for (let m = 0; m < 60; m++) {
+            const time = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+            dataPoints.push({
+                time,
+                consumption: minuteData[time] || 0
+            });
+        }
+    }
+    return dataPoints;
 }
 
 // This function now aggregates to hourly for AI analysis to keep context small
@@ -137,7 +144,7 @@ export function getConsumptionDataAsCSV(minuteData: MinuteConsumption): string {
         }
     }
 
-    if(Object.keys(hourly).length === 0) return "time,consumption_kWh\n";
+    if(Object.values(hourly).every(v => v === 0)) return "time,consumption_kWh\n";
 
     const csvLines = Object.entries(hourly).map(([time, consumption]) => `${time},${consumption.toFixed(5)}`);
     return "time,consumption_kWh\n" + csvLines.join('\n');
