@@ -1,11 +1,11 @@
 'use server';
 
 /**
- * @fileOverview A flow that evaluates energy efficiency and provides recommendations.
+ * @fileOverview Процес, який оцінює енергоефективність та надає рекомендації.
  *
- * - energyEfficiencyRecommendations - A function that evaluates energy efficiency and provides recommendations.
- * - EnergyEfficiencyRecommendationsInput - The input type for the energyEfficiencyRecommendations function.
- * - EnergyEfficiencyRecommendationsOutput - The return type for the energyEfficiencyRecommendations function.
+ * - energyEfficiencyRecommendations - Функція, що оцінює енергоефективність та надає рекомендації.
+ * - EnergyEfficiencyRecommendationsInput - Вхідний тип для функції energyEfficiencyRecommendations.
+ * - EnergyEfficiencyRecommendationsOutput - Тип, що повертається функцією energyEfficiencyRecommendations.
  */
 
 import {ai} from '@/ai/genkit';
@@ -15,16 +15,16 @@ const EnergyEfficiencyRecommendationsInputSchema = z.object({
   consumptionData: z
     .string()
     .describe(
-      'Energy consumption data, preferably as a CSV or JSON string, including appliance name and wattage usage over time.'
+      'Дані про споживання енергії, бажано у вигляді рядка CSV або JSON, що включає назву приладу та споживання потужності з часом.'
     ),
   totalEnergyCost: z
     .number()
-    .describe('The total energy cost for the period being analyzed.'),
+    .describe('Загальна вартість енергії за аналізований період.'),
   averageDailyTemperature: z
     .number()
     .optional()
     .describe(
-      'The average daily temperature for the period, if available, which can affect heating/cooling costs.'
+      'Середньодобова температура за період, якщо є, що може впливати на витрати на опалення/охолодження.'
     ),
 });
 export type EnergyEfficiencyRecommendationsInput = z.infer<
@@ -35,12 +35,12 @@ const EnergyEfficiencyRecommendationsOutputSchema = z.object({
   energyEfficiencyPercentage: z
     .number()
     .describe(
-      'The overall energy efficiency as a percentage, based on the provided data.'
+      'Загальна енергоефективність у відсотках на основі наданих даних.'
     ),
   recommendations: z
     .string()
     .describe(
-      'Specific, actionable recommendations for improving energy efficiency, such as using appliances during off-peak hours or upgrading to more efficient models.'
+      'Конкретні, дієві рекомендації щодо підвищення енергоефективності, такі як використання приладів у непікові години або перехід на більш ефективні моделі.'
     ),
 });
 export type EnergyEfficiencyRecommendationsOutput = z.infer<
@@ -57,15 +57,15 @@ const prompt = ai.definePrompt({
   name: 'energyEfficiencyRecommendationsPrompt',
   input: {schema: EnergyEfficiencyRecommendationsInputSchema},
   output: {schema: EnergyEfficiencyRecommendationsOutputSchema},
-  prompt: `You are an expert energy efficiency consultant. Analyze the provided energy consumption data and provide an energy efficiency score (as a percentage) and specific recommendations for improvement.
+  prompt: `Ви — експерт-консультант з енергоефективності. Проаналізуйте надані дані про споживання енергії та надайте оцінку енергоефективності (у відсотках) та конкретні рекомендації щодо покращення.
 
-Energy Consumption Data: {{{consumptionData}}}
-Total Energy Cost: {{{totalEnergyCost}}}
-Average Daily Temperature: {{{averageDailyTemperature}}}
+Дані про споживання енергії: {{{consumptionData}}}
+Загальна вартість енергії: {{{totalEnergyCost}}}
+Середньодобова температура: {{{averageDailyTemperature}}}
 
-Consider factors like appliance usage patterns, total energy cost, and, if available, the impact of average daily temperature on heating or cooling needs. Provide actionable recommendations to help the user save energy and reduce costs.
+Враховуйте такі фактори, як закономірності використання приладів, загальну вартість енергії та, якщо є, вплив середньодобової температури на потреби в опаленні чи охолодженні. Надайте дієві рекомендації, щоб допомогти користувачеві заощадити енергію та зменшити витрати.
 
-Format your response to include both the energy efficiency percentage and a bulleted list of recommendations, ensuring recommendations are as specific as possible given the data provided.`,
+Відформатуйте свою відповідь, щоб включити як відсоток енергоефективності, так і маркований список рекомендацій, переконавшись, що рекомендації є якомога конкретнішими, враховуючи надані дані.`,
 });
 
 const energyEfficiencyRecommendationsFlow = ai.defineFlow(

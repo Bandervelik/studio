@@ -1,27 +1,27 @@
 'use server';
 
 /**
- * @fileOverview Analyzes energy consumption data to determine the percentage contribution of each appliance to the overall energy costs.
+ * @fileOverview Аналізує дані про споживання енергії для визначення відсоткового внеску кожного приладу в загальні витрати на енергію.
  *
- * - applianceContributionAnalysis - A function that analyzes energy consumption data and returns the percentage contribution of each appliance.
- * - ApplianceContributionAnalysisInput - The input type for the applianceContributionAnalysis function.
- * - ApplianceContributionAnalysisOutput - The return type for the applianceContributionAnalysis function.
+ * - applianceContributionAnalysis - Функція, яка аналізує дані про споживання енергії та повертає відсотковий внесок кожного приладу.
+ * - ApplianceContributionAnalysisInput - Вхідний тип для функції applianceContributionAnalysis.
+ * - ApplianceContributionAnalysisOutput - Тип, що повертається функцією applianceContributionAnalysis.
  */
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const ApplianceContributionAnalysisInputSchema = z.object({
-  energyData: z.string().describe('Energy consumption data in CSV or JSON format.'),
-  appliances: z.array(z.string()).describe('List of appliances to analyze.'),
+  energyData: z.string().describe('Дані про споживання енергії у форматі CSV або JSON.'),
+  appliances: z.array(z.string()).describe('Список приладів для аналізу.'),
 });
 
 export type ApplianceContributionAnalysisInput = z.infer<typeof ApplianceContributionAnalysisInputSchema>;
 
 const ApplianceContributionAnalysisOutputSchema = z.array(
   z.object({
-    appliance: z.string().describe('Name of the appliance.'),
-    percentage: z.number().describe('Percentage contribution to overall energy costs.'),
+    appliance: z.string().describe('Назва приладу.'),
+    percentage: z.number().describe('Відсотковий внесок у загальні витрати на енергію.'),
   })
 );
 
@@ -39,14 +39,14 @@ const applianceContributionAnalysisPrompt = ai.definePrompt({
   output: {
     schema: ApplianceContributionAnalysisOutputSchema,
   },
-  prompt: `You are an expert energy analyst.
+  prompt: `Ви — експерт з аналізу енергоспоживання.
 
-You will analyze energy consumption data to determine the percentage contribution of each appliance to the overall energy costs.
+Ви проаналізуєте дані про споживання енергії, щоб визначити відсотковий внесок кожного приладу в загальні витрати на енергію.
 
-Energy Data: {{{energyData}}}
-Appliances: {{#each appliances}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}
+Дані про енергію: {{{energyData}}}
+Прилади: {{#each appliances}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}
 
-Return the percentage contribution of each appliance to the overall energy costs in JSON format.
+Поверніть відсотковий внесок кожного приладу в загальні витрати на енергію у форматі JSON.
 `,
 });
 

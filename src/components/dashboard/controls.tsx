@@ -44,17 +44,17 @@ export function Controls({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Controls</CardTitle>
+        <CardTitle>Керування</CardTitle>
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="simulation">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="simulation">Simulation</TabsTrigger>
-            <TabsTrigger value="analysis">Data Analysis</TabsTrigger>
+            <TabsTrigger value="simulation">Симуляція</TabsTrigger>
+            <TabsTrigger value="analysis">Аналіз даних</TabsTrigger>
           </TabsList>
           <TabsContent value="simulation" className="mt-4">
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">Control the time flow and see how your choices impact energy usage in real-time.</p>
+              <p className="text-sm text-muted-foreground">Керуйте потоком часу та дивіться, як ваш вибір впливає на споживання енергії в реальному часі.</p>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                    <TooltipProvider>
@@ -64,7 +64,7 @@ export function Controls({
                                 {simulationRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                             </Button>
                         </TooltipTrigger>
-                        <TooltipContent><p>{simulationRunning ? 'Pause' : 'Play'} Simulation</p></TooltipContent>
+                        <TooltipContent><p>{simulationRunning ? 'Пауза' : 'Відтворити'} симуляцію</p></TooltipContent>
                     </Tooltip>
                     <Tooltip>
                         <TooltipTrigger asChild>
@@ -72,7 +72,7 @@ export function Controls({
                                 <RefreshCw className="h-4 w-4" />
                             </Button>
                         </TooltipTrigger>
-                        <TooltipContent><p>Reset Simulation</p></TooltipContent>
+                        <TooltipContent><p>Скинути симуляцію</p></TooltipContent>
                     </Tooltip>
                    </TooltipProvider>
                 </div>
@@ -95,19 +95,19 @@ export function Controls({
           <TabsContent value="analysis" className="mt-4">
              <div className="space-y-4">
                 <div className="space-y-2">
-                    <Label htmlFor="csv-upload">Upload Consumption Data (CSV)</Label>
+                    <Label htmlFor="csv-upload">Завантажити дані про споживання (CSV)</Label>
                     <div className="flex gap-2">
                         <Input id="csv-upload" type="file" accept=".csv" ref={fileInputRef} onChange={handleFileChange} className="hidden"/>
                         <Button variant="outline" onClick={() => fileInputRef.current?.click()} className="w-full justify-start">
                             <Upload className="mr-2 h-4 w-4" />
-                            Choose File
+                            Вибрати файл
                         </Button>
                     </div>
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="manual-data">Or Paste Data Manually</Label>
-                    <Textarea id="manual-data" value={manualData} onChange={(e) => setManualData(e.target.value)} placeholder="time,consumption..." rows={3}/>
-                    <Button onClick={() => onManualDataSubmit(manualData)} className="w-full">Analyze Manual Data</Button>
+                    <Label htmlFor="manual-data">Або вставте дані вручну</Label>
+                    <Textarea id="manual-data" value={manualData} onChange={(e) => setManualData(e.target.value)} placeholder="час,споживання..." rows={3}/>
+                    <Button onClick={() => onManualDataSubmit(manualData)} className="w-full">Аналізувати введені дані</Button>
                 </div>
             </div>
           </TabsContent>

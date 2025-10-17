@@ -41,7 +41,7 @@ export function Dashboard() {
     const currentWattage = activeAppliances.reduce((acc, a) => acc + a.wattage, 0);
     const consumptionKWh = (currentWattage * simulationSpeed) / 1000;
 
-    const newTime = new Date(simulationTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const newTime = new Date(simulationTime).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', hour12: false });
     
     setConsumptionData(prev => {
         const existingIndex = prev.findIndex(p => p.time === newTime);
@@ -88,10 +88,10 @@ export function Dashboard() {
         const data = parseCSV(text);
         setConsumptionData(data);
         setSimulationRunning(false);
-        toast({ title: "Success", description: "Consumption data loaded successfully." });
+        toast({ title: "Успіх", description: "Дані про споживання успішно завантажено." });
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to parse CSV file.";
-        toast({ variant: "destructive", title: "Error", description: message });
+        const message = error instanceof Error ? error.message : "Не вдалося розпізнати CSV файл.";
+        toast({ variant: "destructive", title: "Помилка", description: message });
       }
     };
     reader.readAsText(file);
@@ -102,10 +102,10 @@ export function Dashboard() {
         const data = parseCSV(text);
         setConsumptionData(data);
         setSimulationRunning(false);
-        toast({ title: "Success", description: "Consumption data loaded successfully." });
+        toast({ title: "Успіх", description: "Дані про споживання успішно завантажено." });
     } catch(error) {
-        const message = error instanceof Error ? error.message : "Invalid manual data format.";
-        toast({ variant: "destructive", title: "Error", description: message });
+        const message = error instanceof Error ? error.message : "Неправильний формат введених даних.";
+        toast({ variant: "destructive", title: "Помилка", description: message });
     }
   }, [toast]);
 

@@ -33,16 +33,16 @@ export function StatsSummary({ stats }: StatsSummaryProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Statistics</CardTitle>
-        <CardDescription>Your consumption at a glance.</CardDescription>
+        <CardTitle>Статистика</CardTitle>
+        <CardDescription>Ваше споживання з першого погляду.</CardDescription>
       </CardHeader>
       <CardContent className="grid grid-cols-2 gap-y-6 gap-x-4">
         {stats ? (
           <>
-            <StatItem icon={Zap} label="Total" value={stats.total.toFixed(2)} unit="kWh" />
-            <StatItem icon={BarChart} label="Average" value={stats.mean.toFixed(2)} unit="kWh" />
-            <StatItem icon={TrendingUp} label="Peak" value={stats.max.toFixed(2)} unit="kWh" />
-            <StatItem icon={TrendingDown} label="Lowest" value={stats.min.toFixed(2)} unit="kWh" />
+            <StatItem icon={Zap} label="Загалом" value={stats.total.toFixed(2)} unit="кВт·год" />
+            <StatItem icon={BarChart} label="Середнє" value={stats.mean.toFixed(2)} unit="кВт·год" />
+            <StatItem icon={TrendingUp} label="Пік" value={stats.max.toFixed(2)} unit="кВт·год" />
+            <StatItem icon={TrendingDown} label="Найнижче" value={stats.min.toFixed(2)} unit="кВт·год" />
           </>
         ) : (
           <>

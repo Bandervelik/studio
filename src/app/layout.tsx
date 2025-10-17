@@ -3,8 +3,8 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: 'EnerSave - Smart Energy Management',
-  description: 'Monitor, analyze, and optimize your household energy consumption.',
+  title: 'EnerSave - Розумне керування енергією',
+  description: 'Відстежуйте, аналізуйте та оптимізуйте споживання енергії у вашому домі.',
 };
 
 export default function RootLayout({
@@ -13,7 +13,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="uk" className="dark">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

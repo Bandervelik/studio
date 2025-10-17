@@ -11,7 +11,7 @@ import { Loader2, Sparkles } from 'lucide-react';
 
 const chartConfig = {
   contribution: {
-    label: 'Contribution',
+    label: 'Внесок',
   },
 } satisfies ChartConfig;
 
@@ -27,7 +27,7 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
 
   const handleAnalysis = async () => {
     if (energyData.split(/\r?\n/).length < 3) {
-      toast({ variant: 'destructive', title: 'Not enough data', description: 'Please simulate or upload more energy data before analyzing.' });
+      toast({ variant: 'destructive', title: 'Недостатньо даних', description: 'Будь ласка, симулюйте або завантажте більше даних про енергію перед аналізом.' });
       return;
     }
     setLoading(true);
@@ -37,7 +37,7 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
       setResult(output);
     } catch (error) {
       console.error(error);
-      toast({ variant: 'destructive', title: 'Analysis Failed', description: 'Could not analyze appliance contribution.' });
+      toast({ variant: 'destructive', title: 'Аналіз не вдався', description: 'Не вдалося проаналізувати внесок приладу.' });
     } finally {
       setLoading(false);
     }
@@ -50,8 +50,8 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Appliance Contribution</CardTitle>
-        <CardDescription>Breakdown of energy use by appliance.</CardDescription>
+        <CardTitle>Внесок приладів</CardTitle>
+        <CardDescription>Розподіл споживання енергії за приладами.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-center gap-4">
         {result ? (
@@ -86,12 +86,12 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
           </ChartContainer>
         ) : (
           <div className="h-[200px] flex items-center justify-center text-center text-muted-foreground text-sm p-4">
-            {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : 'Click "Analyze" to see the consumption breakdown.'}
+            {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : 'Натисніть "Аналізувати", щоб побачити розподіл споживання.'}
           </div>
         )}
         <Button onClick={handleAnalysis} disabled={loading} className="w-full">
           {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-          Analyze Contribution
+          Аналізувати внесок
         </Button>
       </CardContent>
     </Card>

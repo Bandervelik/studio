@@ -34,14 +34,14 @@ export function calculateStats(data: number[]): Stats | null {
 export function parseCSV(csvText: string): ConsumptionDataPoint[] {
     const lines = csvText.trim().split(/\r?\n/);
     const headerLine = lines.shift();
-    if (!headerLine) throw new Error("CSV is empty or has no header.");
+    if (!headerLine) throw new Error("CSV порожній або не має заголовка.");
 
     const header = headerLine.split(',');
     
     const timeIndex = header.findIndex(h => h.trim().toLowerCase() === 'time');
     const consumptionIndex = header.findIndex(h => h.trim().toLowerCase().includes('consumption'));
 
-    if (timeIndex === -1 || consumptionIndex === -1) throw new Error("CSV must have 'time' and 'consumption' columns");
+    if (timeIndex === -1 || consumptionIndex === -1) throw new Error("CSV повинен мати стовпці 'time' та 'consumption'");
 
     return lines.map(line => {
         const values = line.split(',');

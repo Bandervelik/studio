@@ -13,7 +13,7 @@ import { useMemo } from "react";
 
 const chartConfig = {
   consumption: {
-    label: "Consumption (kWh)",
+    label: "Споживання (кВт·год)",
     color: "hsl(var(--primary))",
   },
 } satisfies ChartConfig
@@ -28,8 +28,8 @@ export function ConsumptionChart({ data }: ConsumptionChartProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Consumption Over Time</CardTitle>
-        <CardDescription>Energy usage over the last 24 hours.</CardDescription>
+        <CardTitle>Споживання з часом</CardTitle>
+        <CardDescription>Використання енергії за останні 24 години.</CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer config={chartConfig} className="h-[250px] w-full">
@@ -59,7 +59,7 @@ export function ConsumptionChart({ data }: ConsumptionChartProps) {
                 />
                 <ChartTooltip
                     cursor={false}
-                    content={<ChartTooltipContent indicator="line" formatter={(value) => typeof value === 'number' ? value.toFixed(3) + ' kWh' : value} />}
+                    content={<ChartTooltipContent indicator="line" formatter={(value) => typeof value === 'number' ? value.toFixed(3) + ' кВт·год' : value} />}
                 />
                 <defs>
                     <linearGradient id="fillConsumption" x1="0" y1="0" x2="0" y2="1">

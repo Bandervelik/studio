@@ -8,17 +8,17 @@ interface HousePlanProps {
 }
 
 const rooms: { id: Room; name: string }[] = [
-    { id: 'living-room', name: 'Living Room' },
-    { id: 'kitchen', name: 'Kitchen' },
-    { id: 'bedroom', name: 'Bedroom' },
-    { id: 'office', name: 'Office' },
+    { id: 'living-room', name: 'Вітальня' },
+    { id: 'kitchen', name: 'Кухня' },
+    { id: 'bedroom', name: 'Спальня' },
+    { id: 'office', name: 'Офіс' },
 ];
 
 export function HousePlan({ appliances, onToggle }: HousePlanProps) {
   return (
     <Card className="h-full">
       <CardHeader>
-        <CardTitle>Interactive Home</CardTitle>
+        <CardTitle>Інтерактивний будинок</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-2 gap-4 rounded-lg border bg-muted/30 p-4 min-h-[400px] lg:min-h-[550px]">
