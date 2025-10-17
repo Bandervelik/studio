@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
-import type { ConsumptionDataPoint, Stats } from "@/lib/types";
+import type { ConsumptionDataPoint, DailyConsumption, Stats } from "@/lib/types";
+import { format, parse, startOfDay } from 'date-fns';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -31,23 +32,75 @@ export function calculateStats(data: number[]): Stats | null {
   };
 }
 
-export function parseCSV(csvText: string): ConsumptionDataPoint[] {
+export function parseCSV(csvText: string): { dailyData: DailyConsumption, firstDate: Date | null } {
     const lines = csvText.trim().split(/\r?\n/);
     const headerLine = lines.shift();
     if (!headerLine) throw new Error("CSV порожній або не має заголовка.");
 
-    const header = headerLine.split(',');
+    const header = headerLine.split(',').map(h => h.trim().toLowerCase());
     
-    const timeIndex = header.findIndex(h => h.trim().toLowerCase() === 'time');
-    const consumptionIndex = header.findIndex(h => h.trim().toLowerCase().includes('consumption'));
+    const timeIndex = header.findIndex(h => h === 'time' || h === 'час');
+    let dateIndex = header.findIndex(h => h === 'date' || h === 'дата');
+    const consumptionIndex = header.findIndex(h => h.includes('consumption') || h.includes('споживання'));
 
-    if (timeIndex === -1 || consumptionIndex === -1) throw new Error("CSV повинен мати стовпці 'time' та 'consumption'");
+    if (timeIndex === -1 || consumptionIndex === -1) {
+        if (header.length === 2 && !isNaN(parseFloat(lines[0].split(',')[1]))) {
+            dateIndex = -1; // Assume single day if only time and consumption
+        } else {
+            throw new Error("CSV повинен мати стовпці 'time' та 'consumption'. Стовпець 'date' є необов'язковим.");
+        }
+    }
+    
+    const dailyData: DailyConsumption = {};
+    let firstDate: Date | null = null;
+    const today = startOfDay(new Date());
 
-    return lines.map(line => {
+    lines.forEach(line => {
         const values = line.split(',');
-        return {
-            time: values[timeIndex]?.trim(),
-            consumption: parseFloat(values[consumptionIndex]),
-        };
-    }).filter(d => d.time && !isNaN(d.consumption));
+        if (values.length < 2) return;
+
+        const time = values[timeIndex]?.trim();
+        const consumptionStr = values[consumptionIndex]?.trim();
+        const consumption = parseFloat(consumptionStr);
+
+        if (!time || isNaN(consumption)) return;
+
+        let currentDate;
+        if (dateIndex !== -1 && values[dateIndex]) {
+            // Try parsing multiple date formats
+            const dateStr = values[dateIndex].trim();
+            currentDate = parse(dateStr, 'yyyy-MM-dd', new Date());
+            if (isNaN(currentDate.getTime())) {
+                currentDate = parse(dateStr, 'dd.MM.yyyy', new Date());
+            }
+             if (isNaN(currentDate.getTime())) {
+                return; // Skip if date is unparseable
+            }
+            currentDate = startOfDay(currentDate);
+        } else {
+            currentDate = today;
+        }
+
+        if (!firstDate) {
+            firstDate = currentDate;
+        }
+
+        const dateKey = format(currentDate, 'yyyy-MM-dd');
+        
+        if (!dailyData[dateKey]) {
+            dailyData[dateKey] = [];
+        }
+
+        dailyData[dateKey].push({
+            time: time,
+            consumption: consumption,
+        });
+    });
+
+    // Sort each day's data by time
+    Object.keys(dailyData).forEach(dateKey => {
+        dailyData[dateKey].sort((a, b) => a.time.localeCompare(b.time));
+    });
+
+    return { dailyData, firstDate };
 }

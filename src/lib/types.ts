@@ -16,6 +16,10 @@ export interface ConsumptionDataPoint {
   consumption: number; // in kWh
 }
 
+export type DailyConsumption = {
+    [date: string]: ConsumptionDataPoint[]; // date is YYYY-MM-DD
+}
+
 export interface Stats {
   mean: number;
   median: number;

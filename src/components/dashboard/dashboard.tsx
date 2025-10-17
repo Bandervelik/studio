@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import type { Appliance, ConsumptionDataPoint, Stats } from '@/lib/types';
+import type { Appliance, ConsumptionDataPoint, Stats, DailyConsumption } from '@/lib/types';
 import { initialAppliances } from '@/lib/data';
 import { calculateStats, parseCSV } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { format, startOfDay } from 'date-fns';
 
 import { HousePlan } from './house-plan';
 import { Controls } from './controls';
@@ -15,26 +16,25 @@ import { EfficiencyRecommendations } from './efficiency-recommendations';
 
 export function Dashboard() {
   const [appliances, setAppliances] = useState<Appliance[]>(initialAppliances);
-  const [consumptionData, setConsumptionData] = useState<ConsumptionDataPoint[]>([]);
+  const [dailyConsumption, setDailyConsumption] = useState<DailyConsumption>({});
   const [stats, setStats] = useState<Stats | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Date>(startOfDay(new Date()));
   
   const { toast } = useToast();
 
   const [simulationRunning, setSimulationRunning] = useState(false);
-  const [simulationTime, setSimulationTime] = useState(() => new Date(new Date().setHours(0, 0, 0, 0)));
+  const [simulationTime, setSimulationTime] = useState(() => startOfDay(new Date()));
   const [simulationSpeed, setSimulationSpeed] = useState(1);
   const simulationTimerRef = useRef<NodeJS.Timeout | null>(null);
   const lastUpdateTimeRef = useRef<number>(Date.now());
 
-
   const runSimulationStep = useCallback(() => {
     const now = Date.now();
-    const deltaTime = (now - lastUpdateTimeRef.current) / 1000; // time in seconds
+    const deltaTime = (now - lastUpdateTimeRef.current) / 1000;
     lastUpdateTimeRef.current = now;
 
     setSimulationTime(prev => new Date(prev.getTime() + (deltaTime * simulationSpeed * 60 * 1000)));
   }, [simulationSpeed]);
-
 
   useEffect(() => {
     if (simulationRunning) {
@@ -52,47 +52,48 @@ export function Dashboard() {
     };
   }, [simulationRunning, runSimulationStep]);
 
-
   useEffect(() => {
-    // This effect runs when simulationTime changes
+    const dateKey = format(simulationTime, 'yyyy-MM-dd');
+    const timeKey = simulationTime.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', hour12: false });
+    
+    if (simulationRunning) {
+        setSelectedDate(startOfDay(simulationTime));
+    }
+
     const activeAppliances = appliances.filter(a => a.status === 'on');
     const currentWattage = activeAppliances.reduce((acc, a) => acc + a.wattage, 0);
-    // Consumption is calculated per hour. Since the simulation step is 1 minute, we divide by 60.
     const consumptionKWh = (currentWattage * (simulationSpeed / 60)) / 1000;
 
-    const newTime = simulationTime.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', hour12: false });
-    
-    setConsumptionData(prev => {
-        const existingIndex = prev.findIndex(p => p.time === newTime);
-        let newData = [...prev];
+    if (consumptionKWh > 0) {
+        setDailyConsumption(prev => {
+            const dayData = prev[dateKey] ? [...prev[dateKey]] : [];
+            const existingIndex = dayData.findIndex(p => p.time === timeKey);
+            
+            if (existingIndex !== -1) {
+                dayData[existingIndex] = { ...dayData[existingIndex], consumption: dayData[existingIndex].consumption + consumptionKWh };
+            } else {
+                dayData.push({ time: timeKey, consumption: consumptionKWh });
+                dayData.sort((a,b) => a.time.localeCompare(b.time));
+            }
 
-        if (existingIndex !== -1) {
-            // Update existing data point
-            const updatedPoint = { ...newData[existingIndex], consumption: newData[existingIndex].consumption + consumptionKWh };
-            newData[existingIndex] = updatedPoint;
-        } else {
-            // Add new data point and keep it sorted
-            newData.push({ time: newTime, consumption: consumptionKWh });
-            newData.sort((a,b) => a.time.localeCompare(b.time));
-        }
+            return { ...prev, [dateKey]: dayData };
+        });
+    }
 
-        // Keep only the last 24 hours (1440 minutes / 1-minute intervals)
-        if(newData.length > 1440) {
-            newData = newData.slice(newData.length - 1440);
-        }
-        
-        return newData;
-    });
-
-  }, [simulationTime, appliances, simulationSpeed]);
+  }, [simulationTime, appliances, simulationSpeed, simulationRunning]);
   
+  const consumptionDataForSelectedDate = useMemo(() => {
+    const dateKey = format(selectedDate, 'yyyy-MM-dd');
+    return dailyConsumption[dateKey] || [];
+  }, [selectedDate, dailyConsumption]);
+
   useEffect(() => {
-    if (consumptionData.length > 0) {
-      setStats(calculateStats(consumptionData.map(d => d.consumption)));
+    if (consumptionDataForSelectedDate.length > 0) {
+      setStats(calculateStats(consumptionDataForSelectedDate.map(d => d.consumption)));
     } else {
       setStats(null);
     }
-  }, [consumptionData]);
+  }, [consumptionDataForSelectedDate]);
 
   const handleToggleAppliance = useCallback((id: string) => {
     setAppliances(prev =>
@@ -104,47 +105,59 @@ export function Dashboard() {
     );
   }, []);
   
+  const processAndSetData = (csvText: string) => {
+    try {
+        const { dailyData, firstDate } = parseCSV(csvText);
+        setDailyConsumption(dailyData);
+        if (firstDate) {
+            setSelectedDate(startOfDay(firstDate));
+        }
+        setSimulationRunning(false);
+        toast({ title: "Успіх", description: "Дані про споживання успішно завантажено." });
+    } catch (error) {
+        const message = error instanceof Error ? error.message : "Не вдалося розпізнати дані.";
+        toast({ variant: "destructive", title: "Помилка", description: message });
+    }
+  }
+
   const handleFileUpload = useCallback((file: File) => {
     const reader = new FileReader();
     reader.onload = (e) => {
-      try {
-        const text = e.target?.result as string;
-        const data = parseCSV(text);
-        setConsumptionData(data);
-        setSimulationRunning(false);
-        toast({ title: "Успіх", description: "Дані про споживання успішно завантажено." });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Не вдалося розпізнати CSV файл.";
-        toast({ variant: "destructive", title: "Помилка", description: message });
-      }
+      const text = e.target?.result as string;
+      processAndSetData(text);
     };
     reader.readAsText(file);
   }, [toast]);
 
   const handleManualData = useCallback((text: string) => {
-    try {
-        const data = parseCSV(text);
-        setConsumptionData(data);
-        setSimulationRunning(false);
-        toast({ title: "Успіх", description: "Дані про споживання успішно завантажено." });
-    } catch(error) {
-        const message = error instanceof Error ? error.message : "Неправильний формат введених даних.";
-        toast({ variant: "destructive", title: "Помилка", description: message });
-    }
+    processAndSetData(text);
   }, [toast]);
 
   const handleResetSimulation = useCallback(() => {
-    setConsumptionData([]);
-    setSimulationTime(new Date(new Date().setHours(0, 0, 0, 0)));
+    setDailyConsumption({});
+    const today = startOfDay(new Date());
+    setSimulationTime(today);
+    setSelectedDate(today);
     setSimulationRunning(false);
   }, []);
 
+  const handleDateChange = useCallback((date: Date | undefined) => {
+    if (date) {
+      setSelectedDate(startOfDay(date));
+      setSimulationRunning(false);
+    }
+  }, []);
 
   const consumptionDataString = useMemo(() => {
-    return `time,consumption_kWh\n` + consumptionData.map(d => `${d.time},${d.consumption.toFixed(4)}`).join('\n');
-  }, [consumptionData]);
+    return `time,consumption_kWh\n` + consumptionDataForSelectedDate.map(d => `${d.time},${d.consumption.toFixed(4)}`).join('\n');
+  }, [consumptionDataForSelectedDate]);
   
   const applianceList = useMemo(() => appliances.map(a => a.name), [appliances]);
+  
+  const availableDates = useMemo(() => {
+      return Object.keys(dailyConsumption).map(dateStr => new Date(dateStr));
+  }, [dailyConsumption]);
+
 
   return (
     <div className="grid gap-4 md:gap-8 lg:grid-cols-3 xl:grid-cols-4">
@@ -168,7 +181,12 @@ export function Dashboard() {
           <ApplianceContribution energyData={consumptionDataString} appliances={applianceList} />
         </div>
 
-        <ConsumptionChart data={consumptionData} />
+        <ConsumptionChart 
+            data={consumptionDataForSelectedDate} 
+            selectedDate={selectedDate}
+            onDateChange={handleDateChange}
+            availableDates={availableDates}
+        />
         
         <EfficiencyRecommendations
           consumptionData={consumptionDataString}
