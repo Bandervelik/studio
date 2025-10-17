@@ -33,7 +33,7 @@ export function Controls({
   onResetSimulation,
   simulationTime,
 }: ControlsProps) {
-  const [manualData, setManualData] = useState('time,consumption\n00:00,0.5\n01:00,0.4');
+  const [manualData, setManualData] = useState('date,time,consumption_kWh\n2023-10-26,00:00,0.5\n2023-10-26,01:00,0.4');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
@@ -43,7 +43,7 @@ export function Controls({
     }
   }, [onFileUpload]);
   
-  const speeds = [1, 10, 60, 100, 1000];
+  const speeds = [1, 10, 60, 300, 600];
 
   return (
     <Card>
@@ -94,6 +94,7 @@ export function Controls({
                          size="sm"
                          onClick={() => onSetSimulationSpeed(speed)}
                          className="h-7 px-2"
+                         title={`${speed}x хвилин за секунду`}
                        >
                          {speed}x
                        </Button>
@@ -116,7 +117,7 @@ export function Controls({
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="manual-data">Або вставте дані вручну</Label>
-                    <Textarea id="manual-data" value={manualData} onChange={(e) => setManualData(e.target.value)} placeholder="час,споживання..." rows={3}/>
+                    <Textarea id="manual-data" value={manualData} onChange={(e) => setManualData(e.target.value)} placeholder="дата,час,споживання..." rows={3}/>
                     <Button onClick={() => onManualDataSubmit(manualData)} className="w-full">Аналізувати введені дані</Button>
                 </div>
             </div>

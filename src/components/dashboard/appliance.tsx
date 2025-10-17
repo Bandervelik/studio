@@ -31,7 +31,7 @@ const ApplianceComponent = ({ appliance, onToggle }: ApplianceProps) => {
         </TooltipTrigger>
         <TooltipContent>
           <p className="font-semibold">{appliance.name}</p>
-          <p>Потужність: {appliance.wattage}Вт</p>
+          <p>Потужність: {appliance.wattage} Вт</p>
           <p>Статус: <span className={cn('font-medium', isOn ? 'text-accent' : 'text-muted-foreground')}>{isOn ? 'увімкнено' : 'вимкнено'}</span></p>
         </TooltipContent>
       </Tooltip>

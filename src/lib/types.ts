@@ -11,13 +11,17 @@ export interface Appliance {
   room: Room;
 }
 
-export interface ConsumptionDataPoint {
-  time: string; // e.g., "00:00", "01:00"
-  consumption: number; // in kWh
+export type MinuteConsumption = {
+    [time: string]: number; // time is HH:mm, value is kWh
 }
 
 export type DailyConsumption = {
-    [date: string]: ConsumptionDataPoint[]; // date is YYYY-MM-DD
+    [date: string]: MinuteConsumption; // date is YYYY-MM-DD
+}
+
+export interface HourlyConsumption {
+  time: string; // e.g., "00:00", "01:00"
+  consumption: number; // in kWh
 }
 
 export interface Stats {

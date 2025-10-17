@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Pie, PieChart, Cell } from 'recharts';
@@ -21,6 +21,9 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
   const { toast } = useToast();
   const [activeAppliance, setActiveAppliance] = useState<string | null>(null);
 
+  useEffect(() => {
+    setResult(null);
+  }, [energyData]);
 
   const handleAnalysis = async () => {
     if (energyData.split(/\r?\n/).length < 3) {
@@ -59,6 +62,8 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
     () => chartData.findIndex((item) => item.name === activeAppliance),
     [activeAppliance, chartData]
   );
+  
+  const id = useMemo(() => `pie-chart-${Math.random().toString(36).substring(7)}`, []);
 
   return (
     <Card>
@@ -67,60 +72,63 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
         <CardDescription>Розподіл споживання енергії за приладами.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-center gap-4">
-        {result ? (
-          <ChartContainer config={chartConfig} className="mx-auto aspect-square h-[200px]">
-            <PieChart
-                onMouseEnter={(_, index) => setActiveAppliance(chartData[index]?.name ?? null)}
-                onMouseLeave={() => setActiveAppliance(null)}
-            >
-              <ChartTooltip content={<ChartTooltipContent nameKey="name" hideLabel formatter={(value) => typeof value === 'number' ? `${value.toFixed(1)}%` : value}/>} />
-              <Pie 
-                data={chartData} 
-                dataKey="value" 
-                nameKey="name" 
-                cx="50%" 
-                cy="50%" 
-                innerRadius={50}
-                outerRadius={80} 
-                labelLine={false} 
-                activeIndex={activeIndex}
-                activeShape={({ cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill, payload }) => (
-                    <g>
-                      <text x={cx} y={cy} dy={-8} textAnchor="middle" className="text-lg font-bold fill-foreground">
-                        {payload.name}
-                      </text>
-                      <text x={cx} y={cy} dy={12} textAnchor="middle" className="text-sm fill-muted-foreground">
-                        {`${(payload.value as number).toFixed(1)}%`}
-                      </text>
-                      <path
-                        d={`M${cx},${cy - (outerRadius ?? 0)}A${outerRadius ?? 0},${outerRadius ?? 0},0,1,1,${cx - 0.01},${cy - (outerRadius ?? 0)}L${cx - 0.01},${cy - (innerRadius ?? 0)}A${innerRadius ?? 0},${innerRadius ?? 0},0,1,0,${cx},${cy - (innerRadius ?? 0)}`}
-                        fill={fill}
-                        stroke={fill}
-                      />
-                    </g>
-                  )}
+        {result && chartData.length > 0 ? (
+          <>
+            <ChartContainer config={chartConfig} id={id} className="mx-auto aspect-square h-[200px]">
+              <PieChart
+                  onMouseEnter={(_, index) => setActiveAppliance(chartData[index]?.name ?? null)}
+                  onMouseLeave={() => setActiveAppliance(null)}
               >
-                {chartData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.fill} className={cn(
-                    "transition-opacity",
-                    activeIndex !== -1 && activeIndex !== index ? "opacity-50" : "opacity-100"
-                  )}/>
-                ))}
-              </Pie>
-            </PieChart>
-          </ChartContainer>
-        ) : (
-          <div className="h-[200px] flex items-center justify-center text-center text-muted-foreground text-sm p-4">
-            {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : 'Натисніть "Аналізувати", щоб побачити розподіл споживання.'}
-          </div>
-        )}
-         {chartData.length > 0 && (
+                <ChartTooltip 
+                    cursor={false}
+                    content={<ChartTooltipContent nameKey="name" hideLabel formatter={(value) => typeof value === 'number' ? `${value.toFixed(1)}%` : value}/>} 
+                />
+                <Pie 
+                  data={chartData} 
+                  dataKey="value" 
+                  nameKey="name" 
+                  cx="50%" 
+                  cy="50%" 
+                  innerRadius={50}
+                  outerRadius={80} 
+                  labelLine={false} 
+                  activeIndex={activeIndex}
+                  activeShape={({ cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill, payload }) => (
+                      <g>
+                        <text x={cx} y={cy} dy={-8} textAnchor="middle" className="text-base font-bold fill-foreground">
+                          {payload.name}
+                        </text>
+                        <text x={cx} y={cy} dy={14} textAnchor="middle" className="text-sm fill-muted-foreground">
+                          {`${(payload.value as number).toFixed(1)}%`}
+                        </text>
+                        <path
+                          d={`M${cx!},${cy! - (outerRadius ?? 0)}A${outerRadius ?? 0},${outerRadius ?? 0},0,1,1,${cx! - 0.01},${cy! - (outerRadius ?? 0)}L${cx! - 0.01},${cy! - (innerRadius ?? 0)}A${innerRadius ?? 0},${innerRadius ?? 0},0,1,0,${cx!},${cy! - (innerRadius ?? 0)}`}
+                          fill={fill}
+                          stroke={fill}
+                        />
+                      </g>
+                    )}
+                >
+                  {chartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.fill} className={cn(
+                      "transition-opacity",
+                      activeIndex !== -1 && activeIndex !== index ? "opacity-30" : "opacity-100"
+                    )}/>
+                  ))}
+                </Pie>
+              </PieChart>
+            </ChartContainer>
             <ChartLegend
                 content={<ChartLegendContent nameKey="name" className="flex-wrap" />}
                 className="-mt-2"
             />
+          </>
+        ) : (
+          <div className="h-[250px] flex items-center justify-center text-center text-muted-foreground text-sm p-4">
+            {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : 'Натисніть "Аналізувати", щоб побачити розподіл споживання.'}
+          </div>
         )}
-        <Button onClick={handleAnalysis} disabled={loading} className="w-full">
+        <Button onClick={handleAnalysis} disabled={loading || energyData.split(/\r?\n/).length < 3} className="w-full mt-auto">
           {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
           Аналізувати внесок
         </Button>

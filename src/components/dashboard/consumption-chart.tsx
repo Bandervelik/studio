@@ -8,7 +8,7 @@ import {
   ChartConfig,
 } from "@/components/ui/chart"
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import type { ConsumptionDataPoint } from "@/lib/types";
+import type { HourlyConsumption } from "@/lib/types";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Calendar as CalendarIcon } from "lucide-react";
@@ -25,39 +25,22 @@ const chartConfig = {
 } satisfies ChartConfig
 
 interface ConsumptionChartProps {
-    data: ConsumptionDataPoint[];
+    data: HourlyConsumption[];
     selectedDate: Date;
     onDateChange: (date: Date | undefined) => void;
     availableDates: Date[];
 }
 
 export function ConsumptionChart({ data, selectedDate, onDateChange, availableDates }: ConsumptionChartProps) {
-    const hourlyData = useMemo(() => {
-        const hourly: { [hour: string]: number } = {};
-        // Ініціалізуємо всі години нулями
-        for (let i = 0; i < 24; i++) {
-          const hourString = i.toString().padStart(2, '0') + ":00";
-          hourly[hourString] = 0;
-        }
-
-        // Підсумовуємо споживання за кожну годину
-        data.forEach(point => {
-            const hour = point.time.substring(0, 2);
-            const hourKey = `${hour}:00`;
-            if (hourly.hasOwnProperty(hourKey)) {
-                hourly[hourKey] += point.consumption;
-            }
-        });
-        
-        return Object.entries(hourly).map(([time, consumption]) => ({
-            time: time,
-            consumption: consumption
-        }));
-    }, [data]);
-
     const isDateDisabled = (date: Date) => {
-        const dateString = format(date, 'yyyy-MM-dd');
-        return !availableDates.some(d => format(d, 'yyyy-MM-dd') === dateString);
+        const startOfQueryDate = new Date(date);
+        startOfQueryDate.setHours(0, 0, 0, 0);
+
+        return !availableDates.some(d => {
+            const startOfAvailableDate = new Date(d);
+            startOfAvailableDate.setHours(0, 0, 0, 0);
+            return startOfAvailableDate.getTime() === startOfQueryDate.getTime();
+        });
     }
 
   return (
@@ -93,11 +76,11 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
        
       </CardHeader>
       <CardContent>
-        {hourlyData.length > 0 ? (
+        {data.length > 0 ? (
              <ChartContainer config={chartConfig} className="h-[250px] w-full">
                 <AreaChart
                     accessibilityLayer
-                    data={hourlyData}
+                    data={data}
                     margin={{
                         left: 0,
                         right: 12,
