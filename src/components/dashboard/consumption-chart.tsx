@@ -32,7 +32,27 @@ interface ConsumptionChartProps {
 }
 
 export function ConsumptionChart({ data, selectedDate, onDateChange, availableDates }: ConsumptionChartProps) {
-    const chartData = useMemo(() => data.sort((a,b) => a.time.localeCompare(b.time)), [data]);
+    const hourlyData = useMemo(() => {
+        if (!data || data.length === 0) return [];
+        const hourly: { [hour: string]: number } = {};
+        for (let i = 0; i < 24; i++) {
+          const hourString = i.toString().padStart(2, '0') + ":00";
+          hourly[hourString] = 0;
+        }
+
+        data.forEach(point => {
+            const hour = point.time.substring(0, 2);
+            const hourKey = `${hour}:00`;
+            if (hourly.hasOwnProperty(hourKey)) {
+                hourly[hourKey] += point.consumption;
+            }
+        });
+        
+        return Object.entries(hourly).map(([time, consumption]) => ({
+            time: time,
+            consumption: consumption
+        }));
+    }, [data]);
 
     const isDateDisabled = (date: Date) => {
         const dateString = format(date, 'yyyy-MM-dd');
@@ -45,7 +65,7 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
                  <CardTitle>Споживання з часом</CardTitle>
-                 <CardDescription>Використання енергії за обраний день.</CardDescription>
+                 <CardDescription>Погодинне використання енергії за обраний день.</CardDescription>
             </div>
             <Popover>
                 <PopoverTrigger asChild>
@@ -72,11 +92,11 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
        
       </CardHeader>
       <CardContent>
-        {chartData.length > 0 ? (
+        {hourlyData.length > 0 ? (
              <ChartContainer config={chartConfig} className="h-[250px] w-full">
                 <AreaChart
                     accessibilityLayer
-                    data={chartData}
+                    data={hourlyData}
                     margin={{
                         left: 0,
                         right: 12,
@@ -90,6 +110,7 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
                         axisLine={false}
                         tickMargin={8}
                         tickFormatter={(value) => value.slice(0, 5)}
+                        interval={2} // Show a tick every 2 hours
                     />
                     <YAxis
                         tickLine={false}
@@ -100,7 +121,12 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
                     />
                     <ChartTooltip
                         cursor={false}
-                        content={<ChartTooltipContent indicator="line" formatter={(value) => typeof value === 'number' ? value.toFixed(3) + ' кВт·год' : value} />}
+                        content={<ChartTooltipContent indicator="line" formatter={(value, name, props) => {
+                            if (typeof value === 'number') {
+                                return `${value.toFixed(3)} кВт·год`
+                            }
+                            return value;
+                        }} />}
                     />
                     <defs>
                         <linearGradient id="fillConsumption" x1="0" y1="0" x2="0" y2="1">
