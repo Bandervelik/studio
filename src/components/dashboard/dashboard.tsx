@@ -61,17 +61,17 @@ export function Dashboard() {
     // (Потужність у Ватах / 1000) -> кВт
     // (кВт * (1 / 60)) -> кВт·год за хвилину
     //
-    const consumptionKWh = (currentWattage / 1000) * (1 / 60);
+    const consumptionKWhPerMinute = (currentWattage / 1000) * (simulationSpeed / 60);
 
-    if (consumptionKWh > 0) {
+    if (consumptionKWhPerMinute > 0) {
         setDailyConsumption(prev => {
             const dayData = prev[dateKey] ? [...prev[dateKey]] : [];
             const existingIndex = dayData.findIndex(p => p.time === timeKey);
             
             if (existingIndex !== -1) {
-                dayData[existingIndex] = { ...dayData[existingIndex], consumption: dayData[existingIndex].consumption + consumptionKWh };
+                dayData[existingIndex] = { ...dayData[existingIndex], consumption: dayData[existingIndex].consumption + consumptionKWhPerMinute };
             } else {
-                dayData.push({ time: timeKey, consumption: consumptionKWh });
+                dayData.push({ time: timeKey, consumption: consumptionKWhPerMinute });
                 dayData.sort((a,b) => a.time.localeCompare(b.time));
             }
 
@@ -79,7 +79,7 @@ export function Dashboard() {
         });
     }
 
-  }, [simulationTime, appliances, simulationRunning, selectedDate]);
+  }, [simulationTime, appliances, simulationRunning, selectedDate, simulationSpeed]);
   
   const consumptionDataForSelectedDate = useMemo(() => {
     const dateKey = format(selectedDate, 'yyyy-MM-dd');
@@ -145,23 +145,25 @@ export function Dashboard() {
     if (date) {
       const newDate = startOfDay(date);
       setSelectedDate(newDate);
-      setSimulationTime(newDate);
+      if (!isSameDay(simulationTime, newDate)) {
+        setSimulationTime(newDate);
+      }
       setSimulationRunning(false);
     }
-  }, []);
+  }, [simulationTime]);
 
   const consumptionDataString = useMemo(() => {
     const hourlyData: {[hour: string]: number} = {};
+    for (let i = 0; i < 24; i++) {
+        const hourString = i.toString().padStart(2, '0');
+        hourlyData[hourString] = 0;
+    }
     consumptionDataForSelectedDate.forEach(point => {
         const hour = point.time.substring(0, 2);
-        const hourKey = `${hour}:00`;
-        if (!hourlyData[hourKey]) {
-            hourlyData[hourKey] = 0;
-        }
-        hourlyData[hourKey] += point.consumption;
+        hourlyData[hour] += point.consumption;
     });
 
-    const csvLines = Object.entries(hourlyData).map(([time, consumption]) => `${time},${consumption.toFixed(4)}`);
+    const csvLines = Object.entries(hourlyData).map(([hour, consumption]) => `${hour}:00,${consumption.toFixed(4)}`);
     return `time,consumption_kWh\n` + csvLines.join('\n');
   }, [consumptionDataForSelectedDate]);
   

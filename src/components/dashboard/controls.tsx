@@ -43,7 +43,7 @@ export function Controls({
     }
   }, [onFileUpload]);
   
-  const speeds = [1, 10, 60, 100];
+  const speeds = [1, 10, 60, 100, 1000];
 
   return (
     <Card>
@@ -62,10 +62,10 @@ export function Controls({
                <div className="flex items-center justify-center rounded-lg bg-muted p-2 text-center">
                     <Clock className="mr-2 h-5 w-5 text-muted-foreground" />
                     <p className="text-sm font-medium text-muted-foreground">
-                        Час симуляції: <span className="font-bold text-foreground">{format(simulationTime, 'dd.MM.yyyy HH:mm')}</span>
+                        Час симуляції: <span className="font-bold text-foreground">{format(simulationTime, 'dd MMMM yyyy, HH:mm', { locale: uk })}</span>
                     </p>
                </div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                    <TooltipProvider>
                     <Tooltip>
@@ -86,14 +86,14 @@ export function Controls({
                     </Tooltip>
                    </TooltipProvider>
                 </div>
-                <div className="flex items-center gap-2 rounded-md bg-muted p-1">
+                <div className="flex items-center gap-1 rounded-md bg-muted p-1">
                    {speeds.map(speed => (
                        <Button 
                          key={speed}
                          variant={simulationSpeed === speed ? "secondary" : "ghost"}
                          size="sm"
                          onClick={() => onSetSimulationSpeed(speed)}
-                         className="h-7"
+                         className="h-7 px-2"
                        >
                          {speed}x
                        </Button>
