@@ -5,7 +5,7 @@ import type { Appliance, ConsumptionDataPoint, Stats, DailyConsumption } from '@
 import { initialAppliances } from '@/lib/data';
 import { calculateStats, parseCSV } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { format, startOfDay } from 'date-fns';
+import { format, startOfDay, addMinutes, isSameDay } from 'date-fns';
 
 import { HousePlan } from './house-plan';
 import { Controls } from './controls';
@@ -26,19 +26,13 @@ export function Dashboard() {
   const [simulationTime, setSimulationTime] = useState(() => startOfDay(new Date()));
   const [simulationSpeed, setSimulationSpeed] = useState(1);
   const simulationTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const lastUpdateTimeRef = useRef<number>(Date.now());
 
   const runSimulationStep = useCallback(() => {
-    const now = Date.now();
-    const deltaTime = (now - lastUpdateTimeRef.current) / 1000;
-    lastUpdateTimeRef.current = now;
-
-    setSimulationTime(prev => new Date(prev.getTime() + (deltaTime * simulationSpeed * 60 * 1000)));
+    setSimulationTime(prev => addMinutes(prev, 1 * simulationSpeed));
   }, [simulationSpeed]);
 
   useEffect(() => {
     if (simulationRunning) {
-      lastUpdateTimeRef.current = Date.now();
       simulationTimerRef.current = setInterval(runSimulationStep, 1000);
     } else {
       if (simulationTimerRef.current) {
@@ -54,15 +48,15 @@ export function Dashboard() {
 
   useEffect(() => {
     const dateKey = format(simulationTime, 'yyyy-MM-dd');
-    const timeKey = simulationTime.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const timeKey = format(simulationTime, 'HH:mm');
     
-    if (simulationRunning) {
-        setSelectedDate(startOfDay(simulationTime));
+    if (simulationRunning && !isSameDay(selectedDate, simulationTime)) {
+      setSelectedDate(startOfDay(simulationTime));
     }
 
     const activeAppliances = appliances.filter(a => a.status === 'on');
     const currentWattage = activeAppliances.reduce((acc, a) => acc + a.wattage, 0);
-    const consumptionKWh = (currentWattage * (simulationSpeed / 60)) / 1000;
+    const consumptionKWh = (currentWattage * (1 / 60)) / 1000; // Consumption per minute
 
     if (consumptionKWh > 0) {
         setDailyConsumption(prev => {
@@ -80,7 +74,7 @@ export function Dashboard() {
         });
     }
 
-  }, [simulationTime, appliances, simulationSpeed, simulationRunning]);
+  }, [simulationTime, appliances, simulationRunning, selectedDate]);
   
   const consumptionDataForSelectedDate = useMemo(() => {
     const dateKey = format(selectedDate, 'yyyy-MM-dd');
@@ -111,6 +105,7 @@ export function Dashboard() {
         setDailyConsumption(dailyData);
         if (firstDate) {
             setSelectedDate(startOfDay(firstDate));
+            setSimulationTime(firstDate);
         }
         setSimulationRunning(false);
         toast({ title: "Успіх", description: "Дані про споживання успішно завантажено." });
@@ -143,7 +138,9 @@ export function Dashboard() {
 
   const handleDateChange = useCallback((date: Date | undefined) => {
     if (date) {
-      setSelectedDate(startOfDay(date));
+      const newDate = startOfDay(date);
+      setSelectedDate(newDate);
+      setSimulationTime(newDate);
       setSimulationRunning(false);
     }
   }, []);
@@ -155,7 +152,11 @@ export function Dashboard() {
   const applianceList = useMemo(() => appliances.map(a => a.name), [appliances]);
   
   const availableDates = useMemo(() => {
-      return Object.keys(dailyConsumption).map(dateStr => new Date(dateStr));
+      const dates = Object.keys(dailyConsumption).map(dateStr => new Date(dateStr));
+      if (!dates.some(d => isSameDay(d, startOfDay(new Date())))) {
+          dates.push(startOfDay(new Date()));
+      }
+      return dates;
   }, [dailyConsumption]);
 
 
@@ -174,6 +175,7 @@ export function Dashboard() {
           simulationSpeed={simulationSpeed}
           onSetSimulationSpeed={setSimulationSpeed}
           onResetSimulation={handleResetSimulation}
+          simulationTime={simulationTime}
         />
         
         <div className="grid gap-4 md:gap-8 sm:grid-cols-2">

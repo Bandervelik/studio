@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, useRef, useCallback } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Play, Pause, RefreshCw, Upload } from 'lucide-react';
+import { Play, Pause, RefreshCw, Upload, Clock } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import { format } from 'date-fns';
+import { uk } from 'date-fns/locale';
 
 interface ControlsProps {
   onFileUpload: (file: File) => void;
@@ -18,6 +20,7 @@ interface ControlsProps {
   simulationSpeed: number;
   onSetSimulationSpeed: (speed: number) => void;
   onResetSimulation: () => void;
+  simulationTime: Date;
 }
 
 export function Controls({
@@ -28,6 +31,7 @@ export function Controls({
   simulationSpeed,
   onSetSimulationSpeed,
   onResetSimulation,
+  simulationTime,
 }: ControlsProps) {
   const [manualData, setManualData] = useState('time,consumption\n00:00,0.5\n01:00,0.4');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -45,6 +49,7 @@ export function Controls({
     <Card>
       <CardHeader>
         <CardTitle>Керування</CardTitle>
+        <CardDescription>Керуйте симуляцією та аналізом даних.</CardDescription>
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="simulation">
@@ -54,7 +59,12 @@ export function Controls({
           </TabsList>
           <TabsContent value="simulation" className="mt-4">
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">Керуйте потоком часу та дивіться, як ваш вибір впливає на споживання енергії в реальному часі.</p>
+               <div className="flex items-center justify-center rounded-lg bg-muted p-2 text-center">
+                    <Clock className="mr-2 h-5 w-5 text-muted-foreground" />
+                    <p className="text-sm font-medium text-muted-foreground">
+                        Час симуляції: <span className="font-bold text-foreground">{format(simulationTime, 'dd.MM.yyyy HH:mm')}</span>
+                    </p>
+               </div>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                    <TooltipProvider>
