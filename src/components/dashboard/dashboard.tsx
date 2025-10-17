@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { Appliance, ConsumptionDataPoint, Stats } from '@/lib/types';
 import { initialAppliances } from '@/lib/data';
 import { calculateStats, parseCSV } from '@/lib/utils';
@@ -21,46 +21,70 @@ export function Dashboard() {
   const { toast } = useToast();
 
   const [simulationRunning, setSimulationRunning] = useState(false);
-  const [simulationTime, setSimulationTime] = useState(() => new Date());
+  const [simulationTime, setSimulationTime] = useState(() => new Date(new Date().setHours(0, 0, 0, 0)));
   const [simulationSpeed, setSimulationSpeed] = useState(1);
+  const simulationTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const lastUpdateTimeRef = useRef<number>(Date.now());
+
+
+  const runSimulationStep = useCallback(() => {
+    const now = Date.now();
+    const deltaTime = (now - lastUpdateTimeRef.current) / 1000; // time in seconds
+    lastUpdateTimeRef.current = now;
+
+    setSimulationTime(prev => new Date(prev.getTime() + (deltaTime * simulationSpeed * 60 * 1000)));
+  }, [simulationSpeed]);
+
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
     if (simulationRunning) {
-      interval = setInterval(() => {
-        setSimulationTime(prev => new Date(prev.getTime() + 3600000 * simulationSpeed));
-      }, 1000);
+      lastUpdateTimeRef.current = Date.now();
+      simulationTimerRef.current = setInterval(runSimulationStep, 1000);
+    } else {
+      if (simulationTimerRef.current) {
+        clearInterval(simulationTimerRef.current);
+      }
     }
-    return () => clearInterval(interval);
-  }, [simulationRunning, simulationSpeed]);
+    return () => {
+      if (simulationTimerRef.current) {
+        clearInterval(simulationTimerRef.current);
+      }
+    };
+  }, [simulationRunning, runSimulationStep]);
+
 
   useEffect(() => {
-    if (!simulationRunning) return;
-
+    // This effect runs when simulationTime changes
     const activeAppliances = appliances.filter(a => a.status === 'on');
     const currentWattage = activeAppliances.reduce((acc, a) => acc + a.wattage, 0);
-    const consumptionKWh = (currentWattage * simulationSpeed) / 1000;
+    // Consumption is calculated per hour. Since the simulation step is 1 minute, we divide by 60.
+    const consumptionKWh = (currentWattage * (simulationSpeed / 60)) / 1000;
 
-    const newTime = new Date(simulationTime).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const newTime = simulationTime.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', hour12: false });
     
     setConsumptionData(prev => {
         const existingIndex = prev.findIndex(p => p.time === newTime);
         let newData = [...prev];
 
         if (existingIndex !== -1) {
-            newData[existingIndex] = { ...newData[existingIndex], consumption: newData[existingIndex].consumption + consumptionKWh };
+            // Update existing data point
+            const updatedPoint = { ...newData[existingIndex], consumption: newData[existingIndex].consumption + consumptionKWh };
+            newData[existingIndex] = updatedPoint;
         } else {
+            // Add new data point and keep it sorted
             newData.push({ time: newTime, consumption: consumptionKWh });
+            newData.sort((a,b) => a.time.localeCompare(b.time));
         }
 
-        if(newData.length > 24) {
-            newData = newData.slice(newData.length - 24);
+        // Keep only the last 24 hours (1440 minutes / 1-minute intervals)
+        if(newData.length > 1440) {
+            newData = newData.slice(newData.length - 1440);
         }
         
-        return newData.sort((a,b) => a.time.localeCompare(b.time));
+        return newData;
     });
 
-  }, [simulationTime, simulationRunning, appliances, simulationSpeed]);
+  }, [simulationTime, appliances, simulationSpeed]);
   
   useEffect(() => {
     if (consumptionData.length > 0) {
@@ -111,7 +135,7 @@ export function Dashboard() {
 
   const handleResetSimulation = useCallback(() => {
     setConsumptionData([]);
-    setSimulationTime(new Date());
+    setSimulationTime(new Date(new Date().setHours(0, 0, 0, 0)));
     setSimulationRunning(false);
   }, []);
 

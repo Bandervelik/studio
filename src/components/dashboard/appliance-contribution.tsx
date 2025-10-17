@@ -4,16 +4,11 @@ import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Pie, PieChart, Cell } from 'recharts';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartConfig } from '@/components/ui/chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartConfig, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
 import { applianceContributionAnalysis, type ApplianceContributionAnalysisOutput } from '@/ai/flows/appliance-contribution-analysis';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Sparkles } from 'lucide-react';
-
-const chartConfig = {
-  contribution: {
-    label: 'Внесок',
-  },
-} satisfies ChartConfig;
+import { cn } from '@/lib/utils';
 
 interface ApplianceContributionProps {
   energyData: string;
@@ -24,6 +19,8 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ApplianceContributionAnalysisOutput | null>(null);
   const { toast } = useToast();
+  const [activeAppliance, setActiveAppliance] = useState<string | null>(null);
+
 
   const handleAnalysis = async () => {
     if (energyData.split(/\r?\n/).length < 3) {
@@ -43,9 +40,25 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
     }
   };
   
-  const chartData = useMemo(() => {
-    return result?.map((item, index) => ({ name: item.appliance, value: item.percentage, fill: `hsl(var(--chart-${(index % 5) + 1}))` })) ?? [];
+  const { chartData, chartConfig } = useMemo(() => {
+    const data = result?.map((item, index) => ({ 
+        name: item.appliance, 
+        value: item.percentage, 
+        fill: `hsl(var(--chart-${(index % 5) + 1}))` 
+    })) ?? [];
+
+    const config: ChartConfig = data.reduce((acc, item) => {
+        acc[item.name] = { label: item.name, color: item.fill };
+        return acc;
+    }, {} as ChartConfig);
+
+    return { chartData: data, chartConfig: config };
   }, [result]);
+
+  const activeIndex = useMemo(
+    () => chartData.findIndex((item) => item.name === activeAppliance),
+    [activeAppliance, chartData]
+  );
 
   return (
     <Card>
@@ -56,7 +69,10 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
       <CardContent className="flex flex-col items-center gap-4">
         {result ? (
           <ChartContainer config={chartConfig} className="mx-auto aspect-square h-[200px]">
-            <PieChart>
+            <PieChart
+                onMouseEnter={(_, index) => setActiveAppliance(chartData[index]?.name ?? null)}
+                onMouseLeave={() => setActiveAppliance(null)}
+            >
               <ChartTooltip content={<ChartTooltipContent nameKey="name" hideLabel formatter={(value) => typeof value === 'number' ? `${value.toFixed(1)}%` : value}/>} />
               <Pie 
                 data={chartData} 
@@ -64,22 +80,56 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
                 nameKey="name" 
                 cx="50%" 
                 cy="50%" 
+                innerRadius={50}
                 outerRadius={80} 
                 labelLine={false} 
-                label={({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
-                    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-                    const x = cx + radius * Math.cos(-midAngle * (Math.PI / 180));
-                    const y = cy + radius * Math.sin(-midAngle * (Math.PI / 180));
-                    if (percent < 0.05) return null;
-                    return (
-                    <text x={x} y={y} textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central" className="text-xs font-bold fill-popover-foreground">
-                        {`${(percent * 100).toFixed(0)}%`}
-                    </text>
-                    );
-                }}
+                activeIndex={activeIndex}
+                activeShape={({ cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill, payload }) => (
+                    <g>
+                      <text x={cx} y={cy} dy={-8} textAnchor="middle" className="text-lg font-bold fill-foreground">
+                        {payload.name}
+                      </text>
+                      <text x={cx} y={cy} dy={12} textAnchor="middle" className="text-sm fill-muted-foreground">
+                        {`${(payload.value as number).toFixed(1)}%`}
+                      </text>
+                      <path
+                        d={
+                          'M' +
+                          cx +
+                          ',' +
+                          (cy - (outerRadius ?? 0)) +
+                          'A' +
+                          (outerRadius ?? 0) +
+                          ',' +
+                          (outerRadius ?? 0) +
+                          ',0,1,1,' +
+                          (cx - 0.01) +
+                          ',' +
+                          (cy - (outerRadius ?? 0)) +
+                          'L' +
+                          (cx - 0.01) +
+                          ',' +
+                          (cy - (innerRadius ?? 0)) +
+                          'A' +
+                          (innerRadius ?? 0) +
+                          ',' +
+                          (innerRadius ?? 0) +
+                          ',0,1,0,' +
+                          cx +
+                          ',' +
+                          (cy - (innerRadius ?? 0))
+                        }
+                        fill={fill}
+                        stroke={fill}
+                      />
+                    </g>
+                  )}
               >
                 {chartData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.fill} />
+                  <Cell key={`cell-${index}`} fill={entry.fill} className={cn(
+                    "transition-opacity",
+                    activeIndex !== -1 && activeIndex !== index ? "opacity-50" : "opacity-100"
+                  )}/>
                 ))}
               </Pie>
             </PieChart>
@@ -88,6 +138,12 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
           <div className="h-[200px] flex items-center justify-center text-center text-muted-foreground text-sm p-4">
             {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : 'Натисніть "Аналізувати", щоб побачити розподіл споживання.'}
           </div>
+        )}
+         {chartData.length > 0 && (
+            <ChartLegend
+                content={<ChartLegendContent nameKey="name" className="flex-wrap" />}
+                className="-mt-2"
+            />
         )}
         <Button onClick={handleAnalysis} disabled={loading} className="w-full">
           {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
