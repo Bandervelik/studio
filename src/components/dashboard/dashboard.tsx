@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import type { Appliance, DailyConsumption, Stats, HourlyConsumption } from '@/lib/types';
+import type { Appliance, DailyConsumption, Stats, ConsumptionDataPoint } from '@/lib/types';
 import { initialAppliances } from '@/lib/data';
-import { calculateStats, parseCSV, getHourlyConsumption, getConsumptionDataAsCSV } from '@/lib/utils';
+import { calculateStats, parseCSV, getMinuteConsumption, getConsumptionDataAsCSV } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { format, startOfDay, addMinutes, isSameDay } from 'date-fns';
 
@@ -28,7 +28,7 @@ export function Dashboard() {
   const simulationTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const runSimulationStep = useCallback(() => {
-    setSimulationTime(prev => addMinutes(prev, 1 * simulationSpeed));
+    setSimulationTime(prev => addMinutes(prev, 1 * simulationSpeed / 60));
   }, [simulationSpeed]);
 
   useEffect(() => {
@@ -49,8 +49,6 @@ export function Dashboard() {
 
   // Effect to record consumption data
   useEffect(() => {
-    if (!simulationRunning) return;
-
     const dateKey = format(simulationTime, 'yyyy-MM-dd');
     const timeKey = format(simulationTime, 'HH:mm');
 
@@ -58,17 +56,17 @@ export function Dashboard() {
     if (!isSameDay(selectedDate, simulationTime)) {
       setSelectedDate(startOfDay(simulationTime));
     }
+    
+    if (!simulationRunning) return;
 
     const activeAppliances = appliances.filter(a => a.status === 'on');
     const currentWattage = activeAppliances.reduce((acc, a) => acc + a.wattage, 0);
     
     // Consumption for 1 simulation minute
-    // (Wattage / 1000) -> kW
-    // (kW * (1/60)) -> kWh per minute
-    const consumptionKWh = (currentWattage / 1000) * (1 / 60);
+    const consumptionKWh = (currentWattage / 1000) * ( (1 * simulationSpeed / 60) / 60);
 
-    if (consumptionKWh > 0) {
-      setDailyConsumption(prev => {
+    if (consumptionKWh > 0 || (dailyConsumption[dateKey] && Object.keys(dailyConsumption[dateKey]).length > 0)) {
+       setDailyConsumption(prev => {
         const dayData = prev[dateKey] ? { ...prev[dateKey] } : {};
         const newConsumption = (dayData[timeKey] || 0) + consumptionKWh;
         const updatedDayData = { ...dayData, [timeKey]: newConsumption };
@@ -76,21 +74,21 @@ export function Dashboard() {
         return { ...prev, [dateKey]: updatedDayData };
       });
     }
-  }, [simulationTime, appliances, simulationRunning, selectedDate]);
+  }, [simulationTime, appliances, simulationRunning, selectedDate, dailyConsumption, simulationSpeed]);
   
-  const hourlyConsumptionForSelectedDate: HourlyConsumption[] = useMemo(() => {
+  const minuteConsumptionForSelectedDate: ConsumptionDataPoint[] = useMemo(() => {
     const dateKey = format(selectedDate, 'yyyy-MM-dd');
     const consumptionForDay = dailyConsumption[dateKey] || {};
-    return getHourlyConsumption(consumptionForDay);
+    return getMinuteConsumption(consumptionForDay);
   }, [selectedDate, dailyConsumption]);
 
   useEffect(() => {
-    if (hourlyConsumptionForSelectedDate.length > 0) {
-      setStats(calculateStats(hourlyConsumptionForSelectedDate.map(d => d.consumption)));
+    if (minuteConsumptionForSelectedDate.length > 0) {
+      setStats(calculateStats(minuteConsumptionForSelectedDate.map(d => d.consumption)));
     } else {
       setStats(null);
     }
-  }, [hourlyConsumptionForSelectedDate]);
+  }, [minuteConsumptionForSelectedDate]);
 
   const handleToggleAppliance = useCallback((id: string) => {
     setAppliances(prev =>
@@ -188,7 +186,7 @@ export function Dashboard() {
         </div>
 
         <ConsumptionChart 
-            data={hourlyConsumptionForSelectedDate} 
+            data={minuteConsumptionForSelectedDate} 
             selectedDate={selectedDate}
             onDateChange={handleDateChange}
             availableDates={availableDates}

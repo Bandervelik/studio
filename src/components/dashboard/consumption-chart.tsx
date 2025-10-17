@@ -8,7 +8,7 @@ import {
   ChartConfig,
 } from "@/components/ui/chart"
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import type { HourlyConsumption } from "@/lib/types";
+import type { ConsumptionDataPoint } from "@/lib/types";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Calendar as CalendarIcon } from "lucide-react";
@@ -25,7 +25,7 @@ const chartConfig = {
 } satisfies ChartConfig
 
 interface ConsumptionChartProps {
-    data: HourlyConsumption[];
+    data: ConsumptionDataPoint[];
     selectedDate: Date;
     onDateChange: (date: Date | undefined) => void;
     availableDates: Date[];
@@ -42,6 +42,27 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
             return startOfAvailableDate.getTime() === startOfQueryDate.getTime();
         });
     }
+    
+    const chartData = useMemo(() => {
+        const fullDayData: ConsumptionDataPoint[] = [];
+        const dataMap = new Map(data.map(d => [d.time, d.consumption]));
+        let cumulativeConsumption = 0;
+        
+        for (let h = 0; h < 24; h++) {
+            for (let m = 0; m < 60; m++) {
+                const time = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+                if (dataMap.has(time)) {
+                    cumulativeConsumption += dataMap.get(time)!;
+                }
+                 fullDayData.push({ time, consumption: cumulativeConsumption });
+            }
+        }
+        return fullDayData;
+    }, [data]);
+
+    const ticks = useMemo(() => {
+      return chartData.filter(d => d.time.endsWith(':00')).map(d => d.time);
+    }, [chartData]);
 
   return (
     <Card>
@@ -49,7 +70,7 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
                  <CardTitle>Споживання з часом</CardTitle>
-                 <CardDescription>Погодинне використання енергії за обраний день.</CardDescription>
+                 <CardDescription>Похвилинне використання енергії за обраний день.</CardDescription>
             </div>
             <Popover>
                 <PopoverTrigger asChild>
@@ -76,11 +97,11 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
        
       </CardHeader>
       <CardContent>
-        {data.length > 0 ? (
+        {chartData.length > 0 ? (
              <ChartContainer config={chartConfig} className="h-[250px] w-full">
                 <AreaChart
                     accessibilityLayer
-                    data={data}
+                    data={chartData}
                     margin={{
                         left: 0,
                         right: 12,
@@ -93,8 +114,9 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
                         tickLine={false}
                         axisLine={false}
                         tickMargin={8}
+                        ticks={ticks}
                         tickFormatter={(value) => value.slice(0, 5)}
-                        interval={2} // Show a tick every 3 hours for less clutter
+                        interval="preserveStartEnd"
                     />
                     <YAxis
                         tickLine={false}
@@ -105,9 +127,9 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
                     />
                     <ChartTooltip
                         cursor={false}
-                        content={<ChartTooltipContent indicator="line" formatter={(value, name, props) => {
+                        content={<ChartTooltipContent indicator="line" labelKey="time" formatter={(value, name, props) => {
                             if (typeof value === 'number') {
-                                return `${value.toFixed(3)} кВт·год`
+                                return `Накопичено: ${value.toFixed(4)} кВт·год`
                             }
                             return value;
                         }} />}
@@ -123,7 +145,7 @@ export function ConsumptionChart({ data, selectedDate, onDateChange, availableDa
                         type="natural"
                         fill="url(#fillConsumption)"
                         stroke="var(--color-consumption)"
-                        stackId="a"
+                        dot={false}
                     />
                 </AreaChart>
             </ChartContainer>

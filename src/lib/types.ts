@@ -19,8 +19,8 @@ export type DailyConsumption = {
     [date: string]: MinuteConsumption; // date is YYYY-MM-DD
 }
 
-export interface HourlyConsumption {
-  time: string; // e.g., "00:00", "01:00"
+export interface ConsumptionDataPoint {
+  time: string; // e.g., "00:00", "01:00", "14:35"
   consumption: number; // in kWh
 }
 

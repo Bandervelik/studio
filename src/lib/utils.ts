@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
-import type { DailyConsumption, Stats, HourlyConsumption, MinuteConsumption } from "@/lib/types";
+import type { DailyConsumption, Stats, ConsumptionDataPoint, MinuteConsumption } from "@/lib/types";
 import { format, parse, startOfDay } from 'date-fns';
 
 export function cn(...inputs: ClassValue[]) {
@@ -62,8 +62,6 @@ export function parseCSV(csvText: string): { dailyData: DailyConsumption, firstD
 
         const time = values[timeIndex]?.trim();
         const consumptionStr = values[consumptionIndex]?.trim();
-        // Convert from kWh per hour to kWh per minute for consistency if needed, but here we assume the CSV is total consumption for that timestamp.
-        // For simplicity, we'll treat the provided value as the total for that time block.
         const consumption = parseFloat(consumptionStr);
 
         if (!time || isNaN(consumption)) return;
@@ -96,25 +94,41 @@ export function parseCSV(csvText: string): { dailyData: DailyConsumption, firstD
         if (!dailyData[dateKey]) {
             dailyData[dateKey] = {};
         }
+        
+        const hourFromTime = time.split(':')[0];
+        const hourKey = `${hourFromTime}:00`;
 
-        // Aggregate consumption for the same minute
-        dailyData[dateKey][time] = (dailyData[dateKey][time] || 0) + consumption;
+        // The CSV from `getConsumptionDataAsCSV` is hourly, so we distribute it over 60 minutes for granularity
+        if (time.endsWith(':00')) {
+             for (let i = 0; i < 60; i++) {
+                const minuteTime = `${hourFromTime}:${i.toString().padStart(2, '0')}`;
+                dailyData[dateKey][minuteTime] = (dailyData[dateKey][minuteTime] || 0) + consumption / 60;
+            }
+        } else {
+            dailyData[dateKey][time] = (dailyData[dateKey][time] || 0) + consumption;
+        }
     });
 
     return { dailyData, firstDate };
 }
 
 
-export function getHourlyConsumption(minuteData: MinuteConsumption): HourlyConsumption[] {
+export function getMinuteConsumption(minuteData: MinuteConsumption): ConsumptionDataPoint[] {
+    return Object.entries(minuteData).map(([time, consumption]) => ({
+        time,
+        consumption
+    })).sort((a, b) => a.time.localeCompare(b.time));
+}
+
+// This function now aggregates to hourly for AI analysis to keep context small
+export function getConsumptionDataAsCSV(minuteData: MinuteConsumption): string {
     const hourly: { [hour: string]: number } = {};
 
-    // Initialize all 24 hours with zero consumption
-    for (let i = 0; i < 24; i++) {
+     for (let i = 0; i < 24; i++) {
         const hourString = i.toString().padStart(2, '0') + ":00";
         hourly[hourString] = 0;
     }
 
-    // Sum up consumption from minutes into hours
     for (const time in minuteData) {
         const hour = time.substring(0, 2);
         const hourKey = `${hour}:00`;
@@ -123,17 +137,8 @@ export function getHourlyConsumption(minuteData: MinuteConsumption): HourlyConsu
         }
     }
 
-    // Convert to array format for the chart
-    return Object.entries(hourly).map(([time, consumption]) => ({
-        time,
-        consumption
-    })).sort((a, b) => a.time.localeCompare(b.time));
-}
+    if(Object.keys(hourly).length === 0) return "time,consumption_kWh\n";
 
-export function getConsumptionDataAsCSV(minuteData: MinuteConsumption): string {
-    const hourlyConsumption = getHourlyConsumption(minuteData);
-    if(hourlyConsumption.length === 0) return "time,consumption_kWh\n";
-
-    const csvLines = hourlyConsumption.map(({ time, consumption }) => `${time},${consumption.toFixed(5)}`);
+    const csvLines = Object.entries(hourly).map(([time, consumption]) => `${time},${consumption.toFixed(5)}`);
     return "time,consumption_kWh\n" + csvLines.join('\n');
 }
