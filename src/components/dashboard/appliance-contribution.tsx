@@ -73,56 +73,54 @@ export function ApplianceContribution({ energyData, appliances }: ApplianceContr
       </CardHeader>
       <CardContent className="flex flex-col items-center gap-4">
         {result && chartData.length > 0 ? (
-          <>
-            <ChartContainer config={chartConfig} id={id} className="mx-auto aspect-square h-[200px]">
-              <PieChart
-                  onMouseEnter={(_, index) => setActiveAppliance(chartData[index]?.name ?? null)}
-                  onMouseLeave={() => setActiveAppliance(null)}
+          <ChartContainer config={chartConfig} id={id} className="mx-auto aspect-square h-[250px]">
+            <PieChart
+                onMouseEnter={(_, index) => setActiveAppliance(chartData[index]?.name ?? null)}
+                onMouseLeave={() => setActiveAppliance(null)}
+            >
+              <ChartTooltip 
+                  cursor={false}
+                  content={<ChartTooltipContent nameKey="name" hideLabel formatter={(value) => typeof value === 'number' ? `${value.toFixed(1)}%` : value}/>} 
+              />
+              <Pie 
+                data={chartData} 
+                dataKey="value" 
+                nameKey="name" 
+                cx="50%" 
+                cy="50%" 
+                innerRadius={50}
+                outerRadius={80} 
+                labelLine={false} 
+                activeIndex={activeIndex}
+                activeShape={({ cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill, payload }) => (
+                    <g>
+                      <text x={cx} y={cy} dy={-8} textAnchor="middle" className="text-base font-bold fill-foreground">
+                        {payload.name}
+                      </text>
+                      <text x={cx} y={cy} dy={14} textAnchor="middle" className="text-sm fill-muted-foreground">
+                        {`${(payload.value as number).toFixed(1)}%`}
+                      </text>
+                      <path
+                        d={`M${cx!},${cy! - (outerRadius ?? 0)}A${outerRadius ?? 0},${outerRadius ?? 0},0,1,1,${cx! - 0.01},${cy! - (outerRadius ?? 0)}L${cx! - 0.01},${cy! - (innerRadius ?? 0)}A${innerRadius ?? 0},${innerRadius ?? 0},0,1,0,${cx!},${cy! - (innerRadius ?? 0)}`}
+                        fill={fill}
+                        stroke={fill}
+                      />
+                    </g>
+                  )}
               >
-                <ChartTooltip 
-                    cursor={false}
-                    content={<ChartTooltipContent nameKey="name" hideLabel formatter={(value) => typeof value === 'number' ? `${value.toFixed(1)}%` : value}/>} 
-                />
-                <Pie 
-                  data={chartData} 
-                  dataKey="value" 
-                  nameKey="name" 
-                  cx="50%" 
-                  cy="50%" 
-                  innerRadius={50}
-                  outerRadius={80} 
-                  labelLine={false} 
-                  activeIndex={activeIndex}
-                  activeShape={({ cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill, payload }) => (
-                      <g>
-                        <text x={cx} y={cy} dy={-8} textAnchor="middle" className="text-base font-bold fill-foreground">
-                          {payload.name}
-                        </text>
-                        <text x={cx} y={cy} dy={14} textAnchor="middle" className="text-sm fill-muted-foreground">
-                          {`${(payload.value as number).toFixed(1)}%`}
-                        </text>
-                        <path
-                          d={`M${cx!},${cy! - (outerRadius ?? 0)}A${outerRadius ?? 0},${outerRadius ?? 0},0,1,1,${cx! - 0.01},${cy! - (outerRadius ?? 0)}L${cx! - 0.01},${cy! - (innerRadius ?? 0)}A${innerRadius ?? 0},${innerRadius ?? 0},0,1,0,${cx!},${cy! - (innerRadius ?? 0)}`}
-                          fill={fill}
-                          stroke={fill}
-                        />
-                      </g>
-                    )}
-                >
-                  {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.fill} className={cn(
-                      "transition-opacity",
-                      activeIndex !== -1 && activeIndex !== index ? "opacity-30" : "opacity-100"
-                    )}/>
-                  ))}
-                </Pie>
-              </PieChart>
-            </ChartContainer>
-            <ChartLegend
-                content={<ChartLegendContent nameKey="name" className="flex-wrap" />}
-                className="-mt-2"
-            />
-          </>
+                {chartData.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={entry.fill} className={cn(
+                    "transition-opacity",
+                    activeIndex !== -1 && activeIndex !== index ? "opacity-30" : "opacity-100"
+                  )}/>
+                ))}
+              </Pie>
+              <ChartLegend
+                  content={<ChartLegendContent nameKey="name" className="flex-wrap" />}
+                  className="-mt-2"
+              />
+            </PieChart>
+          </ChartContainer>
         ) : (
           <div className="h-[250px] flex items-center justify-center text-center text-muted-foreground text-sm p-4">
             {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : 'Натисніть "Аналізувати", щоб побачити розподіл споживання.'}
